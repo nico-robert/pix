@@ -2,7 +2,7 @@
 # Distributed under MIT license. Please see LICENSE for details.
 
 import pixie
-import std/strutils
+import std/[strutils, cstrutils]
 import ./pixobj as pixObj
 import ./pixtables
 import ../bindings/tcl/binding as Tcl
@@ -66,11 +66,11 @@ template getBool*(obj: Tcl.PObj, raiseOnError: static bool = false): bool =
   val.bool
 
 template getInt*(obj: Tcl.PObj, raiseOnError: static bool = false): int =
-  ## Gets an integer value from a Tcl object.
-  ##
-  ## obj          - The Tcl object to get the integer value from.
-  ## raiseOnError - If true, raises ValueError on failure.
-  ##               If false, returns Tcl.ERROR on failure.
+  # Gets an integer value from a Tcl object.
+  #
+  # obj          - The Tcl object to get the integer value from.
+  # raiseOnError - If true, raises ValueError on failure.
+  #                If false, returns Tcl.ERROR on failure.
   var val: cint
   if Tcl.GetIntFromObj(interp, obj, val) != Tcl.OK:
     when raiseOnError:
@@ -79,19 +79,24 @@ template getInt*(obj: Tcl.PObj, raiseOnError: static bool = false): int =
       return Tcl.ERROR
   val.int
 
-
-template getOptEnum*[T: enum](val: string): T =
+proc getEnum*[T: enum](obj: Tcl.PObj): T =
   # Parses an enum value from a string.
   #
   # T   - The enum type to parse.
-  # val - The string value to parse.
+  # obj - The object to parse.
   #
   # Returns: The enum value or an error if the string 
   # is not a valid enum value.
-  try:
-    parseEnum[T](val)
-  except ValueError:
-    raise newException(ValueError, "Invalid value '" & val & "' for type " & $T)
+  for e in T:
+    if cmpIgnoreStyle(
+      Tcl.GetString(obj), cstring($e)
+    ) == 0:
+      return e
+
+  raise newException(
+    ValueError, 
+    "Invalid value '" & $obj & "' for type " & $T
+  )
 
 proc getListInt*(interp: Tcl.PInterp, objv: Tcl.PObj, v1, v2: var int, errorMsg: string): cint =
   # Parse a list of two integers from a Tcl object.
@@ -185,10 +190,11 @@ proc toDictObj*(rect: bumpy.Rect): Tcl.PObj =
 
   let dict = Tcl.NewDictObj()
 
-  discard Tcl.DictObjPut(nil, dict, Tcl.NewStringObj("x", 1), Tcl.NewDoubleObj(cdouble(rect.x)))
-  discard Tcl.DictObjPut(nil, dict, Tcl.NewStringObj("y", 1), Tcl.NewDoubleObj(cdouble(rect.y)))
-  discard Tcl.DictObjPut(nil, dict, Tcl.NewStringObj("w", 1), Tcl.NewDoubleObj(cdouble(rect.w)))
-  discard Tcl.DictObjPut(nil, dict, Tcl.NewStringObj("h", 1), Tcl.NewDoubleObj(cdouble(rect.h)))
+  for key, value in rect.fieldPairs:
+    discard Tcl.DictObjPut(
+      nil, dict, Tcl.NewStringObj(key, -1),
+      Tcl.NewDoubleObj(cdouble(value))
+    )
   
   return dict
 
@@ -201,8 +207,12 @@ proc toDictObj*(img: pixie.Image): Tcl.PObj =
 
   let dict = Tcl.NewDictObj()
 
-  discard Tcl.DictObjPut(nil, dict, Tcl.NewStringObj("width", 5),  Tcl.NewIntObj(img.width.cint))
-  discard Tcl.DictObjPut(nil, dict, Tcl.NewStringObj("height", 6), Tcl.NewIntObj(img.height.cint))
+  for key, value in img[].fieldPairs:
+    when key in ["width", "height"]:
+      discard Tcl.DictObjPut(
+        nil, dict, Tcl.NewStringObj(key, -1),
+        Tcl.NewIntObj(cint(value))
+      )
   
   return dict
 
@@ -215,10 +225,11 @@ proc toDictObj*(c: Color): Tcl.PObj =
 
   let dict = Tcl.NewDictObj()
 
-  discard Tcl.DictObjPut(nil, dict, Tcl.NewStringObj("r", 1), Tcl.NewDoubleObj(cdouble(c.r)))
-  discard Tcl.DictObjPut(nil, dict, Tcl.NewStringObj("g", 1), Tcl.NewDoubleObj(cdouble(c.g)))
-  discard Tcl.DictObjPut(nil, dict, Tcl.NewStringObj("b", 1), Tcl.NewDoubleObj(cdouble(c.b)))
-  discard Tcl.DictObjPut(nil, dict, Tcl.NewStringObj("a", 1), Tcl.NewDoubleObj(cdouble(c.a)))
+  for key, value in c.fieldPairs:
+    discard Tcl.DictObjPut(
+      nil, dict, Tcl.NewStringObj(key, -1),
+      Tcl.NewDoubleObj(cdouble(value))
+    )
 
   return dict
 
@@ -231,10 +242,11 @@ proc toDictObj*(c: ColorRGBX): Tcl.PObj =
 
   let dict = Tcl.NewDictObj()
 
-  discard Tcl.DictObjPut(nil, dict, Tcl.NewStringObj("r", 1), Tcl.NewIntObj(cint(c.r)))
-  discard Tcl.DictObjPut(nil, dict, Tcl.NewStringObj("g", 1), Tcl.NewIntObj(cint(c.g)))
-  discard Tcl.DictObjPut(nil, dict, Tcl.NewStringObj("b", 1), Tcl.NewIntObj(cint(c.b)))
-  discard Tcl.DictObjPut(nil, dict, Tcl.NewStringObj("a", 1), Tcl.NewIntObj(cint(c.a)))
+  for key, value in c.fieldPairs:
+    discard Tcl.DictObjPut(
+      nil, dict, Tcl.NewStringObj(key, -1),
+      Tcl.NewIntObj(cint(value))
+    )
 
   return dict
 
@@ -585,7 +597,7 @@ proc shadowOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderShadow)
 
   for i in countup(0, count - 1, 2):
     let
-      key = $elements[i]
+      key = Tcl.GetString(elements[i])
       value = elements[i+1]
     case key:
       of "blur":
@@ -601,7 +613,7 @@ proc shadowOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderShadow)
         opts.color = value.getColor()
       else:
         raise newException(ValueError,
-          "wrong # args: Key '" & key & "' not supported."
+          "wrong # args: Key '" & $key & "' not supported."
         )
 
 proc dictOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderOptions) =
@@ -627,7 +639,7 @@ proc dictOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderOptions) 
 
   for i in countup(0, count - 1, 2):
     let
-      key = $elements[i]
+      key = Tcl.GetString(elements[i])
       value = elements[i+1]
     case key:
       of "strokeWidth":
@@ -635,13 +647,13 @@ proc dictOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderOptions) 
       of "transform":
         opts.transform = getMtx(value, true)
       of "lineCap":
-          opts.lineCap = getOptEnum[LineCap]($value)
+          opts.lineCap = getEnum[LineCap](value)
       of "miterLimit":
         opts.miterLimit = getFloat(value, true)
       of "lineJoin":
-          opts.lineJoin = getOptEnum[LineJoin]($value)
+          opts.lineJoin = getEnum[LineJoin](value)
       of "blendMode":
-          opts.blendMode = getOptEnum[BlendMode]($value)
+          opts.blendMode = getEnum[BlendMode](value)
       of "dashes":
         if Tcl.ListObjGetElements(interp, value, dashescount, dasheselements) != Tcl.OK:
           raise newException(ValueError, $interp)
@@ -655,7 +667,9 @@ proc dictOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderOptions) 
           opts.dashes.add(copyOfDashes)
 
       else:
-        raise newException(ValueError, "wrong # args: Key '" & key & "' not supported.")
+        raise newException(ValueError, 
+          "wrong # args: Key '" & $key & "' not supported."
+        )
 
 proc fontOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderOptions) =
   # Parse the options from the Tcl dict and set the fields of the 'RenderOptions' object.
@@ -676,12 +690,12 @@ proc fontOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderOptions) 
 
   if count mod 2 != 0:
     raise newException(ValueError,
-      "wrong # args: 'font options' should be :?key value key1 value1 ...?"
+      "wrong # args: 'font options' should be ?key value key1 value1 ...?"
     )
 
   for i in countup(0, count - 1, 2):
     let
-      key = $elements[i]
+      key = Tcl.GetString(elements[i])
       value = elements[i+1]
     case key:
       of "strokeWidth":
@@ -691,13 +705,13 @@ proc fontOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderOptions) 
       of "miterLimit":
         opts.miterLimit = getFloat(value, true)
       of "hAlign":
-          opts.hAlign = getOptEnum[HorizontalAlignment]($value)
+          opts.hAlign = getEnum[HorizontalAlignment](value)
       of "vAlign":
-          opts.vAlign = getOptEnum[VerticalAlignment]($value)
+          opts.vAlign = getEnum[VerticalAlignment](value)
       of "lineCap":
-          opts.lineCap = getOptEnum[LineCap]($value)
+          opts.lineCap = getEnum[LineCap](value)
       of "lineJoin":
-          opts.lineJoin = getOptEnum[LineJoin]($value)
+          opts.lineJoin = getEnum[LineJoin](value)
       of "dashes":
         if Tcl.ListObjGetElements(interp, value, dashescount, dasheselements) != Tcl.OK:
           raise newException(ValueError, $interp)
@@ -719,8 +733,8 @@ proc fontOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderOptions) 
 
         opts.bounds = vec2(x, y)
       else:
-        raise newException(ValueError,
-          "wrong # args: Key '" & key & "' not supported."
+        raise newException(ValueError, 
+          "wrong # args: Key '" & $key & "' not supported."
         )
 
 proc typeSetOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderOptions) =
@@ -742,26 +756,26 @@ proc typeSetOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderOption
 
   if count mod 2 != 0:
     raise newException(ValueError,
-      "wrong # args: 'typeSet options' should be :?key value key1 value1 ...?"
+      "wrong # args: 'typeSet options' should be ?key value key1 value1 ...?"
     )
 
   for i in countup(0, count - 1, 2):
     let
-      key = $elements[i]
+      key = Tcl.GetString(elements[i])
       value = elements[i+1]
     case key:
       of "wrap":
         opts.wrap = getBool(value, true)
       of "hAlign":
-          opts.hAlign = getOptEnum[HorizontalAlignment]($value)
+          opts.hAlign = getEnum[HorizontalAlignment](value)
       of "vAlign":
-          opts.vAlign = getOptEnum[VerticalAlignment]($value)
+          opts.vAlign = getEnum[VerticalAlignment](value)
       of "bounds":
         if getListFloat(interp, value, x, y,
           "wrong # args: 'bounds' should be {x y}") != Tcl.OK:
           raise newException(ValueError, $interp)
         opts.bounds = vec2(x, y)
       else:
-        raise newException(ValueError,
-          "wrong # args: Key '" & key & "' not supported."
+        raise newException(ValueError, 
+          "wrong # args: Key '" & $key & "' not supported."
         )
