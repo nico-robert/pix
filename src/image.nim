@@ -97,7 +97,7 @@ proc pix_image_draw(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint
         return Tcl.ERROR
       if count == 1:
         # Blend mode
-        let myEnum = parseEnum[BlendMode]($objv[3])
+        let myEnum = getEnum[BlendMode](objv[3])
         img1.draw(img2, blendMode = myEnum)
       else:
         # Matrix specified as a list
@@ -108,9 +108,13 @@ proc pix_image_draw(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint
       # argument.
 
       # Blend mode
-      let myEnum = parseEnum[BlendMode]($objv[4])
+      let myEnum = getEnum[BlendMode](objv[4])
 
-      img1.draw(img2, transform = objv[3].getMtx(), blendMode = myEnum)
+      img1.draw(
+        img2, 
+        transform = objv[3].getMtx(), 
+        blendMode = myEnum
+      )
   except CatchableError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 

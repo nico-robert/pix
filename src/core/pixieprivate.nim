@@ -4,8 +4,8 @@
 # The only module that reads or writes private fields of pixie, through
 # std/importutils, with the pix commands built on them.
 import pixie
-import std/[importutils, tables, strutils]
-import ./[pixtables, pixutils]
+import std/[importutils, tables]
+import ./[pixtables, pixutils, pixparses]
 import ../bindings/tcl/binding as Tcl
 
 proc isClipped*(ctx: pixie.Context): bool =
@@ -244,12 +244,12 @@ proc pix_ctx_fillBounded*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc
       if ptable.has(arg2, pixie.Path):
         path = ptable.get(arg2, pixie.Path)
       else:
-        windingRule = parseEnum[WindingRule](arg2)
+        windingRule = getEnum[WindingRule](objv[2])
     elif objc == 4:
       # Path + Enum
       path = ptable.load(interp, objv[2], pixie.Path)
       if path.isNil: return Tcl.ERROR
-      windingRule = parseEnum[WindingRule]($objv[3])
+      windingRule = getEnum[WindingRule](objv[3])
 
     if not ctx.boundedDraw(ctx.fillStyle):
       ctx.fill(path, windingRule)

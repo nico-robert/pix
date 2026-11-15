@@ -949,7 +949,7 @@ proc pix_font_configure(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: 
 
   for i in countup(0, count - 1, 2):
     let 
-      mkey = $elements[i]
+      mkey = Tcl.GetString(elements[i])
       value = elements[i+1]
     case mkey:
       of "noKerningAdjustments":
@@ -985,7 +985,7 @@ proc pix_font_configure(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: 
           font.paints = paints
       else:
         return pixUtils.errorMSG(interp, 
-          "wrong # args: Key '" & mkey & "' not supported."
+          "wrong # args: Key '" & $mkey & "' not supported."
         )
 
   return Tcl.OK

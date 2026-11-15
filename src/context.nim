@@ -143,7 +143,7 @@ proc pix_ctx_textBaseline(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc
   if ctx.isNil: return Tcl.ERROR
 
   ctx.textBaseline = try:
-    parseEnum[BaselineAlignment]($objv[2])
+    getEnum[BaselineAlignment](objv[2])
   except ValueError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
@@ -489,13 +489,13 @@ proc pix_ctx_clip(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, 
         ctx.clip(path)
       else:
         # Enum
-        let myEnum = parseEnum[WindingRule](arg2)
+        let myEnum = getEnum[WindingRule](objv[2])
         ctx.clip(myEnum)
     elif objc == 4:
       # Path + Enum
       let
         path = ptable.get($objv[2], pixie.Path)
-        myEnum = parseEnum[WindingRule]($objv[3])
+        myEnum = getEnum[WindingRule](objv[3])
       ctx.clip(path, myEnum)
     else:
       ctx.clip()
@@ -875,7 +875,7 @@ proc pix_ctx_lineJoin(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: ci
   # context  - [ctx]
   # lineJoin - Enum value
   #
-  # The parseEnum function will raise an exception if the string is not a valid
+  # The getEnum function will raise an exception if the string is not a valid
   # enum value.
   #
   # Returns: Nothing.
@@ -890,7 +890,7 @@ proc pix_ctx_lineJoin(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: ci
 
   try:
     # Enum
-    ctx.lineJoin = parseEnum[LineJoin]($objv[2])
+    ctx.lineJoin = getEnum[LineJoin](objv[2])
   except ValueError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
@@ -914,7 +914,7 @@ proc pix_ctx_lineCap(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cin
 
   try:
     # Enum
-    ctx.lineCap = parseEnum[LineCap]($objv[2])
+    ctx.lineCap = getEnum[LineCap](objv[2])
   except ValueError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
   
@@ -952,14 +952,15 @@ proc pix_ctx_fill(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, 
         ctx.fill(ptable.get(arg2, pixie.Path))
       else:
         # Enum only
-        ctx.fill(parseEnum[WindingRule](arg2))
+        ctx.fill(getEnum[WindingRule](objv[2]))
     elif objc == 4:
       # Path + Enum
-      let path = ptable.load(interp, objv[2], pixie.Path)
-      if path.isNil: return Tcl.ERROR
-      ctx.fill(path, parseEnum[WindingRule]($objv[3]))
+      let 
+        path = ptable.get($objv[2], pixie.Path)
+        myEnum = getEnum[WindingRule](objv[3])
+      ctx.fill(path, myEnum)
     else:
-      # No path
+      # No path or enum or both.
       ctx.fill()
   except CatchableError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
@@ -1422,11 +1423,11 @@ proc pix_ctx_isPointInPath(clientData: Tcl.TClientData, interp: Tcl.PInterp, obj
         if ptable.has(arg3, pixie.Path):
           path = ptable.get(arg3, pixie.Path)
         else:
-          windingRule = parseEnum[WindingRule](arg3)
+          windingRule = getEnum[WindingRule](objv[3])
       of 5:
         path = ptable.load(interp, objv[3], pixie.Path)
         if path.isNil: return Tcl.ERROR
-        windingRule = parseEnum[WindingRule]($objv[4])
+        windingRule = getEnum[WindingRule](objv[4])
       else:
         discard
 
@@ -2012,7 +2013,7 @@ proc pix_ctx_textAlign(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: c
 
   try:
     # Enum
-    ctx.textAlign = parseEnum[HorizontalAlignment]($objv[2])
+    ctx.textAlign = getEnum[HorizontalAlignment](objv[2])
   except ValueError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 

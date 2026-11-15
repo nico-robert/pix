@@ -181,7 +181,7 @@ proc options*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderResvgOpts) =
 
   for i in countup(0, count - 1, 2):
     let 
-      key = $elements[i]
+      key = Tcl.GetString(elements[i])
       value = elements[i+1]
     case key:
       of "dpi":
@@ -204,11 +204,11 @@ proc options*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderResvgOpts) =
       of "languages":
         opts.languages = some(Tcl.GetString(value))
       of "shapeRenderingMode":
-          opts.shapeRenderingMode = some(getOptEnum[resvg.shape_rendering]($value))
+          opts.shapeRenderingMode = some(getEnum[resvg.shape_rendering](value))
       of "textRenderingMode":
-          opts.textRenderingMode = some(getOptEnum[resvg.text_rendering]($value))
+          opts.textRenderingMode = some(getEnum[resvg.text_rendering](value))
       of "imageRenderingMode":
-          opts.imageRenderingMode = some(getOptEnum[resvg.image_rendering]($value))
+          opts.imageRenderingMode = some(getEnum[resvg.image_rendering](value))
       of "fontFamily":
         opts.fontFamily = some(Tcl.GetString(value))
       of "loadFontFile":
@@ -225,5 +225,5 @@ proc options*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderResvgOpts) =
         opts.mtx = some(toResvgMat(getMtx(value, true)))
       else:
         raise newException(ValueError, 
-          "wrong # args: Key '" & key & "' not supported."
+          "wrong # args: Key '" & $key & "' not supported."
         )

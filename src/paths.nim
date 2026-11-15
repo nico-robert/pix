@@ -462,12 +462,12 @@ proc pix_path_fillOverlaps(clientData: Tcl.TClientData, interp: Tcl.PInterp, obj
     of 4:
       # Detect if objv[3] is a WindingRule or a transform
       try: 
-        windingRule = parseEnum[WindingRule]($objv[3])
+        windingRule = getEnum[WindingRule](objv[3])
       except ValueError:
         matrix3 = objv[3].getMtx()
     of 5:
       windingRule = try: 
-        parseEnum[WindingRule]($objv[3])
+        getEnum[WindingRule](objv[3])
       except ValueError as e:
         return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
       matrix3 = objv[4].getMtx()

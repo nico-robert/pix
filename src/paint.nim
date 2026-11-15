@@ -15,7 +15,7 @@ proc pix_paint(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, obj
   var paint: pixie.Paint
 
   try:
-    paint = newPaint(parseEnum[PaintKind]($objv[1]))
+    paint = newPaint(getEnum[PaintKind](objv[1]))
   except CatchableError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
@@ -69,7 +69,7 @@ proc pix_paint_configure(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc:
   try:
     for i in countup(0, count - 1, 2):
       let
-        mkey = $elements[i]
+        mkey = Tcl.GetString(elements[i])
         value = elements[i+1]
       case mkey:
         of "color":
@@ -77,7 +77,7 @@ proc pix_paint_configure(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc:
         of "opacity":
           paint.opacity = getFloat(value, true)
         of "blendMode":
-          paint.blendMode = parseEnum[BlendMode]($value)
+          paint.blendMode = getEnum[BlendMode](value)
         of "image":
           paint.image = ptable.get($value, pixie.Image)
         of "imageMat":
@@ -115,7 +115,7 @@ proc pix_paint_configure(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc:
             paint.gradientStops = colorstops
         else:
           return pixUtils.errorMSG(interp,
-            "wrong # args: Key '" & mkey & "' not supported."
+            "wrong # args: Key '" & $mkey & "' not supported."
           )
   except CatchableError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
