@@ -144,7 +144,7 @@ proc GetBytesFromObj*(interp: Tcl.PInterp, obj: Tcl.PObj, length: var Tcl.Size):
   else:
     return cast[cstring](tclGetByteArrayFromObj(obj, length))
 
-proc GetStringResult*(interp: Tcl.PInterp): cstring {.cdecl.} =
+proc GetStringResult*(interp: Tcl.PInterp): cstring =
   return GetString(GetObjResult(interp))
 
 proc `$`*(obj: Tcl.PObj): string =
