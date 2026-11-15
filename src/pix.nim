@@ -189,7 +189,6 @@ proc Pix_Init(interp: Tcl.PInterp): cint {.exportc, dynlib.} =
     "pix::img::ceil"           : pix_image_ceil,
     "pix::img::diff"           : pix_image_diff,
     "pix::img::draw"           : pix_image_draw,
-    "pix::img::drawCopies"     : pix_image_drawCopies,
     "pix::img::fill"           : pix_image_fill,
     "pix::img::flipHorizontal" : pix_image_flipHorizontal,
     "pix::img::flipVertical"   : pix_image_flipVertical,
@@ -223,6 +222,8 @@ proc Pix_Init(interp: Tcl.PInterp): cint {.exportc, dynlib.} =
     "pix::img::destroy"        : pix_image_destroy,
     "pix::img::writeFile"      : pix_image_writeFile,
     "pix::img::toGrayScale"    : pix_image_toGrayScale,
+    "pix::img::drawTiled"      : pix_image_drawTiled,
+    "pix::img::drawCopies"     : pix_image_drawCopies,
 
     # Paint commands
     "pix::paint::new"          : pix_paint,

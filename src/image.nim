@@ -489,6 +489,41 @@ proc pix_image_blur(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint
 
   return Tcl.OK
 
+proc pix_image_drawTiled(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
+  # Draws a tiled version of an image.
+  #
+  # dest      - [img] destination image
+  # src       - [img] source image
+  # matrix3   - A list of 9 values
+  # blendMode - blend mode for the tile effect (optional:NormalBlend)
+  #
+  # Returns: Nothing.
+  if objc notin [4, 5]:
+    Tcl.WrongNumArgs(interp, 1, objv, "<img dest> <img src> <matrix> ?blendMode?")
+    return Tcl.ERROR
+
+  # Image
+  let ptable = cast[PixTable](clientData)
+  let dest = ptable.load(interp, objv[1], pixie.Image)
+  if dest.isNil: return Tcl.ERROR
+
+  # Source
+  let src = ptable.load(interp, objv[2], pixie.Image)
+  if src.isNil: return Tcl.ERROR
+
+  # Matrix
+  let matrix = objv[3].getMtx()
+
+  var blendMode= NormalBlend
+  try:
+    if objc == 5:
+      blendMode = getEnum[BlendMode](objv[4])
+    dest.drawTiled(src, matrix, blendMode)
+  except CatchableError as e:
+    return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
+
+  return Tcl.OK
+
 proc pix_image_shadow(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
   # Create a shadow of the image with the offset, spread and blur.
   #
