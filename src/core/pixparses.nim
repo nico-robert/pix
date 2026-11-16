@@ -192,7 +192,7 @@ proc toDictObj*(rect: bumpy.Rect): Tcl.PObj =
 
   for key, value in rect.fieldPairs:
     discard Tcl.DictObjPut(
-      nil, dict, Tcl.NewStringObj(key, -1),
+      nil, dict, Tcl.NewStringObj(key.cstring, -1),
       Tcl.NewDoubleObj(cdouble(value))
     )
   
@@ -210,7 +210,7 @@ proc toDictObj*(img: pixie.Image): Tcl.PObj =
   for key, value in img[].fieldPairs:
     when key in ["width", "height"]:
       discard Tcl.DictObjPut(
-        nil, dict, Tcl.NewStringObj(key, -1),
+        nil, dict, Tcl.NewStringObj(key.cstring, -1),
         Tcl.NewIntObj(cint(value))
       )
   
@@ -227,7 +227,7 @@ proc toDictObj*(c: Color): Tcl.PObj =
 
   for key, value in c.fieldPairs:
     discard Tcl.DictObjPut(
-      nil, dict, Tcl.NewStringObj(key, -1),
+      nil, dict, Tcl.NewStringObj(key.cstring, -1),
       Tcl.NewDoubleObj(cdouble(value))
     )
 
@@ -244,7 +244,7 @@ proc toDictObj*(c: ColorRGBX): Tcl.PObj =
 
   for key, value in c.fieldPairs:
     discard Tcl.DictObjPut(
-      nil, dict, Tcl.NewStringObj(key, -1),
+      nil, dict, Tcl.NewStringObj(key.cstring, -1),
       Tcl.NewIntObj(cint(value))
     )
 
