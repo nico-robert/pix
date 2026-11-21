@@ -3,7 +3,6 @@
 
 import pixie
 import std/[strutils, cstrutils]
-import ./pixobj as pixObj
 import ./pixtables
 import ../bindings/tcl/binding as Tcl
 
@@ -180,6 +179,17 @@ template getMtx*(obj: Tcl.PObj, raiseOnError: static bool = false): vmath.Mat3 =
       matrix3[i div 3, i mod 3] = getFloat(elements[i], raiseOnError)
 
   matrix3
+
+proc toSolidPaint*(c: Color): Paint =
+  # Converts a [color] into a [paint]
+  #
+  # color - [color]
+  #
+  # Returns: A [paint]
+  let paint= newPaint(SolidPaint)
+  paint.color = c
+
+  return paint
 
 proc toDictObj*(rect: bumpy.Rect): Tcl.PObj =
   # Converts a bumpy rectangle to a Tcl dict.
@@ -496,7 +506,7 @@ proc parseColorRGBX*(s: string): ColorRGBX =
 
   return rgbx(color[0], color[1], color[2], color[3])
 
-proc getColor*(obj: Tcl.PObj): Color =
+proc getColor*(obj: Tcl.PObj, ptable: PixTable): Color =
   # This procedure attempts to parse a color from a string input.
   # The string can be in various formats such as hexalpha, colorRGBX
   # hex, or HTML color names.
@@ -518,41 +528,43 @@ proc getColor*(obj: Tcl.PObj): Color =
   # a simple string html color name (e.g. red)
   #
   # Returns: A `Color` object.
+  let scolor = strip($obj)
+  if scolor.len == 0:
+    raise newException(InvalidColor, "Empty color string.")
 
-  let colorObj = pixObj.getTypeColor(obj)
+  if ptable.has(scolor, pixie.Paint):
+    return ptable.get(scolor, pixie.Paint).color
 
-  if not colorObj.isNil:
-    return colorObj[]
-  else:
-    let scolor = strip($obj)
-    if scolor.len == 0:
-      raise newException(InvalidColor, "Empty color string.")
+  var myColor: Color
 
-    var myColor: Color
+  let color =
+    if scolor.isColorXRGBAFormat("rgba"):
+     chroma.parseHtmlRgba(scolor)
+    elif scolor.isHexHtmlFormat():
+      chroma.parseHtmlHex(scolor)
+    elif scolor.isColorFormat("rgb"):
+      chroma.parseHtmlRgb(scolor)
+    elif scolor.isHexAlphaFormat():
+      chroma.parseHexAlpha(scolor)
+    elif scolor.isHexFormat():
+      chroma.parseHex(scolor)
+    elif scolor.isColorXRGBAFormat("rgbx"):
+      parseColorRGBX(scolor).color
+    elif scolor.isColorFormat("hsl"):
+      parseColorHSL(scolor).color
+    elif scolor.isColorFormat("hsv"):
+      parseColorHSV(scolor).color
+    elif scolor.isTinyHexHtmlFormat():
+      chroma.parseHtmlHexTiny(scolor)
+    elif isColorSimpleFormat(obj, myColor):
+      myColor
+    else:
+      chroma.parseHtmlName(scolor)
 
-    result =
-      if scolor.isColorXRGBAFormat("rgba"):
-       chroma.parseHtmlRgba(scolor)
-      elif scolor.isHexHtmlFormat():
-        chroma.parseHtmlHex(scolor)
-      elif scolor.isColorFormat("rgb"):
-        chroma.parseHtmlRgb(scolor)
-      elif scolor.isHexAlphaFormat():
-        chroma.parseHexAlpha(scolor)
-      elif scolor.isHexFormat():
-        chroma.parseHex(scolor)
-      elif scolor.isColorXRGBAFormat("rgbx"):
-        parseColorRGBX(scolor).color
-      elif scolor.isColorFormat("hsl"):
-        parseColorHSL(scolor).color
-      elif scolor.isColorFormat("hsv"):
-        parseColorHSV(scolor).color
-      elif scolor.isTinyHexHtmlFormat():
-        chroma.parseHtmlHexTiny(scolor)
-      elif isColorSimpleFormat(obj, myColor):
-        myColor
-      else:
-        chroma.parseHtmlName(scolor)
+  # Add the color to the pix paint table.
+  ptable.add(scolor, toSolidPaint(color))
+
+  return color
 
 proc styleValue*(ptable: PixTable, paint: pixie.Paint): string =
   # Describes a fill or stroke style of a context.
@@ -562,18 +574,18 @@ proc styleValue*(ptable: PixTable, paint: pixie.Paint): string =
   #
   # Returns: The [paint] handle when the paint is in the pix table (the
   # context keeps it alive, so its address cannot be another paint's), the
-  # color as an rgba string for a color, or an empty string.
+  # color as an hexAlpha string for a color, or an empty string.
   if paint.isNil:
     return ""
   let key = toHexPtr(paint)
   if ptable.has(key, pixie.Paint):
     return key
   if paint.kind == SolidPaint:
-    return paint.color.toHtmlRgba()
+    return paint.color.toHexAlpha()
 
   return ""
 
-proc shadowOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderShadow) =
+proc shadowOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, ptable: PixTable, opts: var RenderShadow) =
   # Parse the options from the Tcl dict and set the fields of the 'RenderShadow' object.
   #
   #  interp - interpreter.
@@ -610,7 +622,7 @@ proc shadowOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderShadow)
           raise newException(ValueError, $interp)
         opts.offset = vec2(x, y)
       of "color":
-        opts.color = value.getColor()
+        opts.color = getColor(value, ptable)
       else:
         raise newException(ValueError,
           "wrong # args: Key '" & $key & "' not supported."
