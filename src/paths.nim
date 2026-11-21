@@ -882,6 +882,28 @@ proc pix_path_polyLine(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: c
 
   return Tcl.OK
 
+proc pix_path_toString*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
+  # Parses a [path] object and returns its SVG path string representation.
+  #
+  # path - [path] object handle
+  #
+  # Returns: The parsed [path] as an SVG-style string.
+  if objc != 2:
+    Tcl.WrongNumArgs(interp, 1, objv, "<path>")
+    return Tcl.ERROR
+
+  # Path
+  let ptable = cast[PixTable](clientData)
+  let path = ptable.load(interp, objv[1], pixie.Path)
+  if path.isNil: return Tcl.ERROR
+
+  Tcl.SetObjResult(
+    interp, 
+    Tcl.NewStringObj(cstring($path), -1)
+  )
+
+  return Tcl.OK
+
 proc pix_path_destroy(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
   # Destroy the [path] or all paths if special word `all` is specified.
   # 
