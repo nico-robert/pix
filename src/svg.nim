@@ -129,6 +129,34 @@ proc pix_svg_newImage(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: ci
 
   return Tcl.OK
 
+proc pix_svg_toPath*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
+  # Transforms an SVG-style path string into a [path] object.
+  #
+  # path - An SVG path data string.
+  #
+  # Returns: A *new* handle [path] object.
+  if objc != 2:
+    Tcl.WrongNumArgs(interp, 1, objv, "string")
+    return Tcl.ERROR
+
+  # Path
+  let ptable = cast[PixTable](clientData)
+
+  let parse = try:
+    parsePath($objv[1])
+  except PixieError as e:
+    return errorMSG(interp, "pix(error): " & e.msg)
+
+  let pathKey = toHexPtr(parse)
+  ptable.add(pathKey, parse)
+
+  Tcl.SetObjResult(
+    interp, 
+    Tcl.NewStringObj(pathKey.cstring, -1)
+  )
+
+  return Tcl.OK
+
 proc pix_svg_destroy(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
   # Destroy the [svg] or all svgs if special word `all` is specified.
   #
