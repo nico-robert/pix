@@ -143,8 +143,10 @@ proc pix_image_drawCopies(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc
   #
   # Returns: Nothing.
   if objc notin [6, 7]:
-    Tcl.WrongNumArgs(interp, 1, objv,
-      "<img> <path> coordinates fillColor strokeColor ?{?strokeWidth value transform value ...?}?")
+    Tcl.WrongNumArgs(
+      interp, 1, objv,
+      "<img> <path> coordinates fillColor strokeColor ?{?strokeWidth value transform value ...?}?"
+    )
     return Tcl.ERROR
 
   let ptable = cast[PixTable](clientData)
@@ -161,8 +163,10 @@ proc pix_image_drawCopies(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc
   var
     count: Tcl.Size
     coords: Tcl.PPObj
+
   if Tcl.ListObjGetElements(interp, objv[3], count, coords) != Tcl.OK:
     return Tcl.ERROR
+
   if count mod 2 != 0:
     return pixUtils.errorMSG(interp,
       "wrong # args: 'coordinates' should be {x1 y1 x2 y2 ...}")
@@ -172,13 +176,14 @@ proc pix_image_drawCopies(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc
     if objc == 7:
       pixParses.dictOptions(interp, objv[6], opts)
     let
-      matrix = opts.transform
+      matrix    = opts.transform
       hasStroke = opts.strokeWidth > 0
-      fill = newPaint(SolidPaint)
-      stroke = newPaint(SolidPaint)
-    fill.color = objv[4].getColor()
+      fill      = newPaint(SolidPaint)
+      stroke    = newPaint(SolidPaint)
+
+    fill.color = getColor(objv[4], ptable)
     if hasStroke:
-      stroke.color = objv[5].getColor()
+      stroke.color = getColor(objv[5], ptable)
 
     # A shape takes the matrix without its translation: the positions carry
     # it. Stamp box: the shape, the stroke reach (miter joins, square caps)
@@ -187,12 +192,20 @@ proc pix_image_drawCopies(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc
     shape[2, 0] = 0
     shape[2, 1] = 0
     var factor = 1.0'f32
-    if opts.lineJoin == MiterJoin: factor = max(factor, opts.miterLimit)
-    if opts.lineCap == SquareCap: factor = max(factor, sqrt(2.0'f32))
+    if opts.lineJoin == MiterJoin: 
+      factor = max(factor, opts.miterLimit)
+    if opts.lineCap == SquareCap: 
+      factor = max(factor, sqrt(2.0'f32))
     let
-      shapeScale = max(vec2(shape[0, 0], shape[0, 1]).length,
-                       vec2(shape[1, 0], shape[1, 1]).length)
-      reach = (if hasStroke: opts.strokeWidth / 2 * factor * shapeScale else: 0'f32) + 2
+      shapeScale = max(
+        vec2(shape[0, 0], shape[0, 1]).length,
+        vec2(shape[1, 0], shape[1, 1]).length
+      )
+      reach = (
+        if hasStroke: 
+          opts.strokeWidth / 2 * factor * shapeScale 
+        else: 0'f32
+      ) + 2
       b = path.computeBounds(shape)
       x0 = floor(b.x - reach).int
       y0 = floor(b.y - reach).int
@@ -204,11 +217,16 @@ proc pix_image_drawCopies(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc
     for q in 0 ..< 16:
       let
         stamp = newImage(w, h)
-        shift = vec2(float32(q mod 4) / 4 - x0.float32, float32(q div 4) / 4 - y0.float32)
+        shift = vec2(
+          float32(q mod 4) / 4 - x0.float32, 
+          float32(q div 4) / 4 - y0.float32
+        )
       stamp.fillPath(path, fill, translate(shift) * shape)
       if hasStroke:
-        stamp.strokePath(path, stroke, translate(shift) * shape, opts.strokeWidth,
-          opts.lineCap, opts.lineJoin, opts.miterLimit, opts.dashes)
+        stamp.strokePath(
+          path, stroke, translate(shift) * shape, opts.strokeWidth,
+          opts.lineCap, opts.lineJoin, opts.miterLimit, opts.dashes
+        )
       stamps[q] = stamp
 
     # Far positions are skipped before the conversion to integers.
@@ -216,13 +234,16 @@ proc pix_image_drawCopies(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc
     for i in countup(0, count - 1, 2):
       let p = matrix * vec2(coords[i].getFloat(true), coords[i + 1].getFloat(true))
       if abs(p.x) > farPosition or abs(p.y) > farPosition: continue
-
       # Position in quarter pixels: the whole pixel and the stamp.
       let
         qx = int(floor(p.x * 4 + 0.5))
         qy = int(floor(p.y * 4 + 0.5))
-      img.blendAt(stamps[4 * (qy and 3) + (qx and 3)],
-        floorDiv(qx, 4) + x0, floorDiv(qy, 4) + y0, opts.blendMode)
+      img.blendAt(
+        stamps[4 * (qy and 3) + (qx and 3)],
+        floorDiv(qx, 4) + x0, 
+        floorDiv(qy, 4) + y0, 
+        opts.blendMode
+      )
   except CatchableError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
@@ -255,7 +276,7 @@ proc pix_image_fill(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint
   else:
     try:
       # Fall back to color parsing.
-      img.fill(objv[2].getColor())
+      img.fill(getColor(objv[2], ptable))
     except InvalidColor as e:
       return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
@@ -356,7 +377,7 @@ proc pix_image_fillpath(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: 
       if ptable.has(paintArg, pixie.Paint): 
         ptable.get(paintArg, pixie.Paint)
       else: 
-        SomePaint(objv[3].getColor())
+        SomePaint(getColor(objv[3], ptable))
 
     # Apply fill with or without matrix
     if hasMatrix:
@@ -437,7 +458,7 @@ proc pix_image_strokePath(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc
       if ptable.has(somepaint, pixie.Paint): 
         ptable.get(somepaint, pixie.Paint) 
       else:
-        SomePaint(objv[3].getColor())
+        SomePaint(getColor(objv[3], ptable))
 
     img.strokePath(
       path,
@@ -480,7 +501,7 @@ proc pix_image_blur(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint
   try:
     if objc == 4:
       # If the user has provided a color, blur the image with that color.
-      let color = objv[3].getColor()
+      let color = getColor(objv[3], ptable)
       img.blur(radius, color)
     else:
       img.blur(radius)
@@ -548,7 +569,7 @@ proc pix_image_shadow(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: ci
   var opts = pixParses.RenderShadow()
 
   try:
-    pixParses.shadowOptions(interp, objv[2], opts)
+    pixParses.shadowOptions(interp, objv[2], ptable, opts)
 
     shadow = img.shadow(
       offset = opts.offset,
@@ -777,7 +798,7 @@ proc pix_image_setPixel(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: 
     return Tcl.ERROR
 
   try:
-    img[x, y] = objv[3].getColor()
+    img[x, y] = getColor(objv[3], ptable)
   except InvalidColor as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 

@@ -51,7 +51,7 @@ proc pix_context(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, o
       if ptable.has(arg2, pixie.Paint):
         img.fill(ptable.get(arg2, pixie.Paint))
       else:
-        img.fill(objv[2].getColor())
+        img.fill(getColor(objv[2], ptable))
     except CatchableError as e:
       return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
@@ -93,7 +93,7 @@ proc pix_ctx_strokeStyle(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc:
     if ptable.has(arg2, pixie.Paint):
       ptable.get(arg2, pixie.Paint) # Paint
     else:
-      objv[2].getColor() # Color
+      getColor(objv[2], ptable) # Color
   except InvalidColor as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
@@ -1272,7 +1272,7 @@ proc pix_ctx_fillStyle(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: c
     if ptable.has(arg2, pixie.Paint):
       ptable.get(arg2, pixie.Paint) # Paint
     else:
-      objv[2].getColor() # Color
+      getColor(objv[2], ptable) # Color
   except InvalidColor as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
@@ -2049,7 +2049,7 @@ proc pix_ctx_get(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, o
   # * **textAlign**    : An enum value that specifies the horizontal alignment of text within the context.
   # * **textBaseline** : An enum value that specifies the vertical alignment of text within the context.
   # * **fillStyle**    : The [paint] object handle given to [ctx::fillStyle], the color
-  #                    (rgba string) when a color was given, or an empty string.
+  #                    (hexAlpha string) when a color was given, or an empty string.
   # * **strokeStyle**  : The same for [ctx::strokeStyle].
   #
   # Returns: 

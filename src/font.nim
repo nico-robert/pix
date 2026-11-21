@@ -68,7 +68,7 @@ proc pix_font_color(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint
 
   try:
     # Color gets.
-    font.paint.color = objv[2].getColor()
+    font.paint.color = getColor(objv[2], ptable)
   except InvalidColor as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
@@ -964,12 +964,12 @@ proc pix_font_configure(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: 
         font.lineHeight = value.getFloat()
       of "paint":
         font.paint = try:
-          SomePaint(value.getColor())
+          SomePaint(getColor(value, ptable))
         except InvalidColor as e:
           return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
       of "color":
         font.paint.color = try:
-          value.getColor()
+          getColor(value, ptable)
         except InvalidColor as e:
           return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
       of "paints":
