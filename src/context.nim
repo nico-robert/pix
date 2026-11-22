@@ -2218,28 +2218,6 @@ proc pix_ctx_getLineDash(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc:
 
   return Tcl.OK
 
-proc pix_ctx_fillPath(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
-  # See [img::fillPath] procedure.
-  # Deprecated: use [ctx::fill] instead which also honors clip and layers.
-  if objc notin [4, 5]:
-    Tcl.WrongNumArgs(interp, 1, objv,
-      "<ctx> <path>|stringPath 'color|<paint>' ?matrix?"
-    )
-    return Tcl.ERROR
-
-  return pix_image_fillpath(clientData, interp, objc, objv)
-
-proc pix_ctx_strokePath(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
-  # See [img::strokePath] procedure.
-  # Deprecated: use [ctx::stroke] instead which also honors clip and layers.
-  if objc != 5:
-    Tcl.WrongNumArgs(interp, 1, objv,
-      "<ctx> <path>|stringPath 'color|<paint>' {key value ?key1 value1 ...?}"
-    )
-    return Tcl.ERROR
-
-  return pix_image_strokePath(clientData, interp, objc, objv)
-
 proc pix_ctx_getInfoStruct(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
   # See [ctx::get] procedure.
 
