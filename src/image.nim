@@ -773,8 +773,8 @@ proc pix_image_getPixel(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: 
 
   return Tcl.OK
 
-proc pix_image_setPixel(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
-  # Sets a pixel at {x y} or does nothing if outside of bounds.
+proc pix_image_setColor(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
+  # Sets a color at {x y} or does nothing if outside of bounds.
   #
   # image       - [img]
   # coordinates - A list {x y}
@@ -1492,11 +1492,6 @@ proc pix_image_writeFile(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
   return Tcl.OK
-
-proc pix_image_setColor(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
-  # See [img::setPixel] procedure.
-
-  return pix_image_setPixel(clientData, interp, objc, objv)
 
 proc pix_image_destroy(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
   # Destroy the [img] or all images if special word `all` is specified.
