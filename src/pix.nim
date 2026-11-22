@@ -208,7 +208,6 @@ proc Pix_Init(interp: Tcl.PInterp): cint {.exportc, dynlib.} =
     "pix::img::fillPath"       : pix_image_fillpath,
     "pix::img::fillText"       : pix_image_fillText,
     "pix::img::strokePath"     : pix_image_strokePath,
-    "pix::img::get"            : pix_image_get,
     "pix::img::getSize"        : pix_image_getSize,
     "pix::img::fillGradient"   : pix_image_fillGradient,
     "pix::img::destroy"        : pix_image_destroy,
