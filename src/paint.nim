@@ -240,9 +240,9 @@ proc pix_paint_fillGradient(clientData: Tcl.TClientData, interp: Tcl.PInterp, ob
   return Tcl.OK
 
 proc pix_paint_asColor*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
-  # Creates a [paint] object from color.
+  # Gets color string from [paint] object.
   #
-  # color - [color] object handle
+  # paint - [paint] object handle
   #
   # Returns: A colour in hexalpha format.
   if objc != 2:
