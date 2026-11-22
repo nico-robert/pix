@@ -7,7 +7,7 @@ if {[catch {package present pix}]} {package require pix}
 source [file join [file dirname [info script]] data_b64.test]
 
 # Test 0
-set testPath [pix::svgStyleToPathObj "m 1 2 3 4 5 6"]
+set testPath [pix::svg::toPath "m 1 2 3 4 5 6"]
 if {[pix::pathObjToString $testPath] ne "m1 2 l3 4 l5 6"} {
     error "parse pix::pathObjToString"
 }
@@ -103,7 +103,7 @@ if {![isEqual $image $data_path_test7]} {
 set image [pix::img::new {200 200}]
 pix::img::fill $image "rgba(255,255,255,1)"
 
-set path [pix::svgStyleToPathObj "M1 0.5C1 0.776142 0.776142 1 0.5 1C0.223858 1 0 0.776142 0 0.5C0 0.223858 0.223858 0 0.5 0C0.776142 0 1 0.223858 1 0.5Z"]
+set path [pix::svg::toPath "M1 0.5C1 0.776142 0.776142 1 0.5 1C0.223858 1 0 0.776142 0 0.5C0 0.223858 0.223858 0 0.5 0C0.776142 0 1 0.223858 1 0.5Z"]
 
 pix::img::fillPath   $image [pix::pathObjToString $path] "rgba(255,0,0,1)" {200 0 0 0 200 0 0 0 1}
 pix::img::strokePath $image [pix::pathObjToString $path] "rgba(0,255,0,1)" {transform {200 0 0 0 200 0 0 0 1} strokeWidth 0.01}

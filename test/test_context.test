@@ -698,7 +698,7 @@ set ctx [pix::ctx::new {100 100}]
 set pathstr "M 10 10 H 90 V 90 H 10 L 10 10"
 
 pix::ctx::fillStyle $ctx "rgba(0,0,0,255)"
-pix::ctx::fill $ctx [pix::svgStyleToPathObj $pathstr]
+pix::ctx::fill $ctx [pix::svg::toPath $pathstr]
 
 if {![isEqual $ctx $data_context_test46]} {
     error "data test 46 doesn't match with 'data_context_test46'"

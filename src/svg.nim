@@ -142,13 +142,13 @@ proc pix_svg_toPath*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cin
   # Path
   let ptable = cast[PixTable](clientData)
 
-  let parse = try:
+  let path = try:
     parsePath($objv[1])
   except PixieError as e:
     return errorMSG(interp, "pix(error): " & e.msg)
 
-  let pathKey = toHexPtr(parse)
-  ptable.add(pathKey, parse)
+  let pathKey = toHexPtr(path)
+  ptable.add(pathKey, path)
 
   Tcl.SetObjResult(
     interp, 
