@@ -180,14 +180,14 @@ template getMtx*(obj: Tcl.PObj, raiseOnError: static bool = false): vmath.Mat3 =
 
   matrix3
 
-proc toSolidPaint*(c: Color): Paint =
+proc toSolidPaint*(color: Color): Paint =
   # Converts a [color] into a [paint]
   #
   # color - [color]
   #
   # Returns: A [paint]
-  let paint= newPaint(SolidPaint)
-  paint.color = c
+  let paint = newPaint(SolidPaint)
+  paint.color = color
 
   return paint
 
