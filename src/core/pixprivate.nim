@@ -247,8 +247,7 @@ proc pix_ctx_fillBounded*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc
         windingRule = getEnum[WindingRule](objv[2])
     elif objc == 4:
       # Path + Enum
-      path = ptable.load(interp, objv[2], pixie.Path)
-      if path.isNil: return Tcl.ERROR
+      path = ptable.get($objv[2], pixie.Path)
       windingRule = getEnum[WindingRule](objv[3])
 
     if not ctx.boundedDraw(ctx.fillStyle):
@@ -290,8 +289,7 @@ proc pix_ctx_strokeBounded*(clientData: Tcl.TClientData, interp: Tcl.PInterp, ob
   try:
     var path = ctx.currentPath()
     if objc == 3:
-      path = ptable.load(interp, objv[2], pixie.Path)
-      if path.isNil: return Tcl.ERROR
+      path = ptable.get($objv[2], pixie.Path)
 
     if not ctx.boundedDraw(ctx.strokeStyle):
       ctx.stroke(path)

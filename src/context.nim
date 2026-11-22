@@ -1370,13 +1370,12 @@ proc pix_ctx_isPointInStroke(clientData: Tcl.TClientData, interp: Tcl.PInterp, o
   let inside = try:
     if objc == 4:
       # Path
-      let path = ptable.load(interp, objv[3], pixie.Path)
-      if path.isNil: return Tcl.ERROR
+      let path = ptable.get($objv[3], pixie.Path)
       ctx.isPointInStroke(path, x, y)
     else:
       # No Path
       ctx.isPointInStroke(x, y)
-  except PixieError as e:
+  except CatchableError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
   Tcl.SetObjResult(interp, Tcl.NewIntObj(inside.cint))
@@ -1425,8 +1424,7 @@ proc pix_ctx_isPointInPath(clientData: Tcl.TClientData, interp: Tcl.PInterp, obj
         else:
           windingRule = getEnum[WindingRule](objv[3])
       of 5:
-        path = ptable.load(interp, objv[3], pixie.Path)
-        if path.isNil: return Tcl.ERROR
+        path = ptable.get($objv[3], pixie.Path)
         windingRule = getEnum[WindingRule](objv[4])
       else:
         discard
@@ -1503,12 +1501,10 @@ proc pix_ctx_stroke(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint
   try:
     if objc == 3:
       # Path
-      let path = ptable.load(interp, objv[2], pixie.Path)
-      if path.isNil: return Tcl.ERROR
-      ctx.stroke(path)
+      ctx.stroke(ptable.get($objv[2], pixie.Path))
     else:
       ctx.stroke()
-  except PixieError as e:
+  except CatchableError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
   return Tcl.OK
