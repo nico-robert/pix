@@ -2220,6 +2220,8 @@ proc pix_ctx_getLineDash(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc:
 
 proc pix_ctx_destroy(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
   # Destroy the [ctx] or all contexts if special word `all` is specified.
+  # Pixie use an internal image for each context, this image is automatically freed
+  # when the context is destroyed (v1+).
   #
   # value - [ctx] or string value.
   #
@@ -2232,9 +2234,20 @@ proc pix_ctx_destroy(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cin
   let key = $objv[1]
 
   # Context
+  # Also deletes the image from the table associated with the context.
+  # No error, if key does not exist.
   if key == "all":
+    for _, ctx in ptable.ctxTable:
+      let imgKey = toHexPtr(ctx.image)
+      ptable.delKey(imgKey, pixie.Image)
+
     ptable.clear(pixie.Context)
   else:
+    if ptable.has(key, pixie.Context):
+      let ctx = ptable.get(key, pixie.Context)
+      let imgKey = toHexPtr(ctx.image)
+      ptable.delKey(imgKey, pixie.Image)
+
     ptable.delKey(key, pixie.Context)
 
   return Tcl.OK
