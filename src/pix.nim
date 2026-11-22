@@ -137,7 +137,6 @@ proc Pix_Init(interp: Tcl.PInterp): cint {.exportc, dynlib.} =
     "pix::ctx::font"              : pix_ctx_font,
     "pix::ctx::fontSize"          : pix_ctx_fontSize,
     "pix::ctx::textAlign"         : pix_ctx_textAlign,
-    "pix::ctx::get"               : pix_ctx_get,
     "pix::ctx::getInfoStruct"     : pix_ctx_getInfoStruct,
     "pix::ctx::globalAlpha"       : pix_ctx_globalAlpha,
     "pix::ctx::textBaseline"      : pix_ctx_textBaseline,

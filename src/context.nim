@@ -2015,7 +2015,7 @@ proc pix_ctx_textAlign(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: c
 
   return Tcl.OK
 
-proc pix_ctx_get(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
+proc pix_ctx_getInfoStruct(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
   # Retrieves detailed information about the current context and returns it as a Tcl dictionary.
   #
   # context - [ctx]
@@ -2217,11 +2217,6 @@ proc pix_ctx_getLineDash(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc:
   Tcl.SetObjResult(interp, newSeqListobj)
 
   return Tcl.OK
-
-proc pix_ctx_getInfoStruct(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
-  # See [ctx::get] procedure.
-
-  return pix_ctx_get(clientData, interp, objc, objv)
 
 proc pix_ctx_destroy(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
   # Destroy the [ctx] or all contexts if special word `all` is specified.
