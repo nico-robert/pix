@@ -87,7 +87,7 @@ if {$data ne "r 44 g 33 b 23 a 55"} {
 # Test 9
 set ctx [pix::ctx::new {100 100}]
 pix::ctx::fillStyle $ctx "rgba(255, 255, 255, 255)"
-set img [dict get [pix::ctx::get $ctx] image addr]
+set img [dict get [pix::ctx::getInfoStruct $ctx] image addr]
 pix::img::fill $img "rgba(0, 0, 0, 255)"
 pix::ctx::fillRect $ctx {25 25} {50 50}
 pix::img::blur $img 20
@@ -99,7 +99,7 @@ if {![isEqual $img $data_image_test9]} {
 # Test 10
 set ctx [pix::ctx::new {100 100}]
 pix::ctx::fillStyle $ctx "rgba(255, 255, 255, 255)"
-set img [dict get [pix::ctx::get $ctx] image addr]
+set img [dict get [pix::ctx::getInfoStruct $ctx] image addr]
 pix::img::fill $img "rgba(0, 0, 0, 255)"
 pix::ctx::fillRect $ctx {25 25} {50 50}
 pix::img::blur $img 20 "rgba(0, 0, 0, 255)"
