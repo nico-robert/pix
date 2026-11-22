@@ -1299,7 +1299,7 @@ proc pix_ctx_globalAlpha(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc:
   # Alpha
   let alpha = objv[2].getFloat()
 
-  if alpha notin (0'f32..100'f32):
+  if alpha notin (0'f32..1'f32):
     return pixUtils.errorMSG(interp,
       "pix(error): The global alpha context should be in the range 0 to 1."
     )
