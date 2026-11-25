@@ -138,9 +138,9 @@ close $fp
 
 # List name files.
 foreach dirName {
-    src src src src src src {src core} {src core} src
+    src src src src src src {src core} {src core} src {src core}
     } name {
-    context paint image svg paths font pixutils piximg surface
+    context paint image svg paths font pixutils piximg surface pixmtx
     } {
 
     # Reads source file
@@ -155,6 +155,8 @@ foreach dirName {
     # Writes doc files
     if {$name in {"pixutils" "piximg" "surface"}} {
         set _file [file join [file dirname [info script]] utils.ruff]
+    } elseif {$name eq "pixmtx"} {
+        set _file [file join [file dirname [info script]] mtx.ruff]
     } else {
         set _file [file join [file dirname [info script]] $name.ruff]
     }
@@ -249,6 +251,9 @@ foreach dirName {
         set preamble {"Load, parse, render SVG."}
     } elseif {$name eq "pixutils"} {
         set preamble {"Help procedures."}
+    } elseif {$name eq "pixmtx"} {
+        set ns "mtx"
+        set preamble {"Help matrix procedures."}
     } else {
         set ns $name
     }
@@ -460,7 +465,7 @@ puts $fp "}"
 
 close $fp
 
-foreach name {examples color changes pix context paint image svg paths font utils} {
+foreach name {examples color changes pix context paint image svg paths font utils mtx} {
     source [file join [file dirname [info script]] $name.ruff]
 }
 
