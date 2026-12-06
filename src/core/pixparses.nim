@@ -25,12 +25,10 @@ type
     vAlign*: VerticalAlignment   = TopAlign
     bounds*: Vec2                = vec2(0, 0)
     wrap*: bool                  = true
-
-  RenderShadow* = object
-    blur*: float32   = 1.0
-    spread*: float32 = 1.0
-    offset*: Vec2    = vec2(0, 0)
-    color*: Color    = color(0, 0, 0, 0)
+    blur*: float32               = 1.0
+    spread*: float32             = 1.0
+    offset*: Vec2                = vec2(0, 0)
+    color*: Color                = color(0, 0, 0, 0)
 
 template getFloat*(obj: Tcl.PObj, raiseOnError: static bool = false): float32 =
   # Gets a double value from a Tcl object.
@@ -585,12 +583,12 @@ proc styleValue*(ptable: PixTable, paint: pixie.Paint): string =
 
   return ""
 
-proc shadowOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, ptable: PixTable, opts: var RenderShadow) =
-  # Parse the options from the Tcl dict and set the fields of the 'RenderShadow' object.
+proc shadowOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, ptable: PixTable, opts: var RenderOptions) =
+  # Parse the options from the Tcl dict and set the fields of the 'RenderOptions' object.
   #
   #  interp - interpreter.
   #  objv   - object options .
-  #  opts   - RenderShadow object to populate.
+  #  opts   - RenderOptions object to populate.
   #
   # Returns: Nothing or an exception if an error is found.
   var
@@ -665,6 +663,7 @@ proc dictOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderOptions) 
       of "lineJoin":
           opts.lineJoin = getEnum[LineJoin](value)
       of "blendMode":
+          # Only used by pix::img::drawCopies
           opts.blendMode = getEnum[BlendMode](value)
       of "dashes":
         if Tcl.ListObjGetElements(interp, value, dashescount, dasheselements) != Tcl.OK:

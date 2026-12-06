@@ -566,7 +566,7 @@ proc pix_image_shadow(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: ci
   var shadow: pixie.Image
   # Parse the options from the Tcl dict and set the fields of 
   # the 'ShadowOptions' object.
-  var opts = pixParses.RenderShadow()
+  var opts = pixParses.RenderOptions()
 
   try:
     pixParses.shadowOptions(interp, objv[2], ptable, opts)
