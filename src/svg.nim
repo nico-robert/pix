@@ -63,7 +63,7 @@ proc pix_svg_parse(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint,
     except ValueError as e:
       return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
-    let svgKey = toHexPtr(svg)
+    let svgKey = svg.toHexPtr()
     ptable.add(svgKey, svg)
 
     Tcl.SetObjResult(interp, Tcl.NewStringObj(svgKey.cstring, -1))
@@ -84,7 +84,7 @@ proc pix_svg_parse(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint,
     except PixieError as e:
       return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
-    let svgKey = toHexPtr(svg)
+    let svgKey = svg.toHexPtr()
     ptable.add(svgKey, svg)
 
     Tcl.SetObjResult(interp, Tcl.NewStringObj(svgKey.cstring, -1))
@@ -122,7 +122,7 @@ proc pix_svg_newImage(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: ci
       except PixieError as e:
         return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
-  let imgKey = toHexPtr(img)
+  let imgKey = img.toHexPtr()
   ptable.add(imgKey, img)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(imgKey.cstring, -1))
@@ -147,7 +147,7 @@ proc pix_svg_toPath*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cin
   except PixieError as e:
     return errorMSG(interp, "pix(error): " & e.msg)
 
-  let pathKey = toHexPtr(path)
+  let pathKey = path.toHexPtr()
   ptable.add(pathKey, path)
 
   Tcl.SetObjResult(

@@ -57,7 +57,7 @@ proc pix_context(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, o
 
   let
     ctx = newContext(img)
-    ctxKey = toHexPtr(ctx)
+    ctxKey = ctx.toHexPtr()
     imgKey = toHexPtr(ctx.image)
 
   # Adds img + ctx.

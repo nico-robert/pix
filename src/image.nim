@@ -25,7 +25,7 @@ proc pix_image(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, obj
   except PixieError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
-  let imgKey = toHexPtr(img)
+  let imgKey = img.toHexPtr()
   ptable.add(imgKey, img)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(imgKey.cstring, -1))
@@ -51,7 +51,7 @@ proc pix_image_copy(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint
   # Attempt to create a copy of the image object
   let copyimg = img.copy()
 
-  let imgKey = toHexPtr(copyimg)
+  let imgKey = copyimg.toHexPtr()
   ptable.add(imgKey, copyimg)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(imgKey.cstring, -1))
@@ -312,7 +312,7 @@ proc pix_image_readImage(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc:
   except CatchableError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
   
-  let imgKey = toHexPtr(img)
+  let imgKey = img.toHexPtr()
   ptable.add(imgKey, img)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(imgKey.cstring, -1))
@@ -580,7 +580,7 @@ proc pix_image_shadow(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: ci
   except CatchableError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
-  let imgKey = toHexPtr(shadow)
+  let imgKey = shadow.toHexPtr()
   ptable.add(imgKey, shadow)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(imgKey.cstring, -1))
@@ -715,7 +715,7 @@ proc pix_image_resize(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: ci
   except PixieError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
-  let imgKey = toHexPtr(newimg)
+  let imgKey = newimg.toHexPtr()
   ptable.add(imgKey, newimg)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(imgKey.cstring, -1))
@@ -879,7 +879,7 @@ proc pix_image_diff(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint
   except PixieError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
-  let imgKey = toHexPtr(newimg)
+  let imgKey = newimg.toHexPtr()
   ptable.add(imgKey, newimg)
 
   let dictObj = Tcl.NewDictObj()
@@ -1116,7 +1116,7 @@ proc pix_image_magnifyBy2(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc
   except PixieError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
-  let imgKey = toHexPtr(newimg)
+  let imgKey = newimg.toHexPtr()
   ptable.add(imgKey, newimg)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(imgKey.cstring, -1))
@@ -1151,7 +1151,7 @@ proc pix_image_minifyBy2(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc:
   except PixieError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
-  let imgKey = toHexPtr(newimg)
+  let imgKey = newimg.toHexPtr()
   ptable.add(imgKey, newimg)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(imgKey.cstring, -1))
@@ -1245,7 +1245,7 @@ proc pix_image_subImage(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: 
   except PixieError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
-  let imgKey = toHexPtr(subimage)
+  let imgKey = subimage.toHexPtr()
   ptable.add(imgKey, subimage)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(imgKey.cstring, -1))
@@ -1296,7 +1296,7 @@ proc pix_image_superImage(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc
   except PixieError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
-  let imgKey = toHexPtr(subimage)
+  let imgKey = subimage.toHexPtr()
   ptable.add(imgKey, subimage)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(imgKey.cstring, -1))

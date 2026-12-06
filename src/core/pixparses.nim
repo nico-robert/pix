@@ -577,7 +577,7 @@ proc styleValue*(ptable: PixTable, paint: pixie.Paint): string =
   # color as an hexAlpha string for a color, or an empty string.
   if paint.isNil:
     return ""
-  let key = toHexPtr(paint)
+  let key = paint.toHexPtr()
   if ptable.has(key, pixie.Paint):
     return key
   if paint.kind == SolidPaint:

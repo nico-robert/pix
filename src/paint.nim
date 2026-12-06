@@ -21,7 +21,7 @@ proc pix_paint(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, obj
   except CatchableError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
-  let paintKey = toHexPtr(paint)
+  let paintKey = paint.toHexPtr()
   ptable.add(paintKey, paint)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(paintKey.cstring, -1))
@@ -204,7 +204,7 @@ proc pix_paint_copy(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint
 
   let copy = paint.copy()
 
-  let paintKey = toHexPtr(copy)
+  let paintKey = copy.toHexPtr()
   ptable.add(paintKey, copy)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(paintKey.cstring, -1))
@@ -293,7 +293,7 @@ proc pix_paint_rgba*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cin
   let 
     ptable = cast[PixTable](clientData)
     paint = toSolidPaint(color)
-    paintKey = toHexPtr(paint)
+    paintKey = paint.toHexPtr()
 
   ptable.add(paintKey, paint)
 
@@ -330,7 +330,7 @@ proc pix_paint_rgb*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint
   let 
     ptable = cast[PixTable](clientData)
     paint = toSolidPaint(color)
-    paintKey = toHexPtr(paint)
+    paintKey = paint.toHexPtr()
 
   ptable.add(paintKey, paint)
 
@@ -361,7 +361,7 @@ proc pix_paint_hexHTML*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: 
     ptable = cast[PixTable](clientData)
     color = chroma.parseHtmlHex(scolor)
     paint = toSolidPaint(color)
-    paintKey = toHexPtr(paint)
+    paintKey = paint.toHexPtr()
   
   ptable.add(paintKey, paint)
 
@@ -407,7 +407,7 @@ proc pix_paint_hsl*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint
     ptable = cast[PixTable](clientData)
     hslColor = hsl(h, s, l)
     paint = toSolidPaint(hslColor.color)
-    paintKey = toHexPtr(paint)
+    paintKey = paint.toHexPtr()
 
   ptable.add(paintKey, paint)
 
@@ -435,7 +435,7 @@ proc pix_paint_nameColor*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc
   let 
     ptable = cast[PixTable](clientData)
     paint = toSolidPaint(color)
-    paintKey = toHexPtr(paint)
+    paintKey = paint.toHexPtr()
 
   ptable.add(paintKey, paint)
 

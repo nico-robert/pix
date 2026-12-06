@@ -8,7 +8,7 @@ proc pix_path(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv
   let ptable = cast[PixTable](clientData)
   let path = newPath()
 
-  let pathKey = toHexPtr(path)
+  let pathKey = path.toHexPtr()
   ptable.add(pathKey, path)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(pathKey.cstring, -1))
@@ -548,7 +548,7 @@ proc pix_path_copy(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint,
 
   let pathcopy = path.copy()
 
-  let pathKey = toHexPtr(pathcopy)
+  let pathKey = pathcopy.toHexPtr()
   ptable.add(pathKey, pathcopy)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(pathKey.cstring, -1))

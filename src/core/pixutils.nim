@@ -241,7 +241,7 @@ proc pix_fromB64*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, 
   except CatchableError as e:
     return errorMSG(interp, "pix(error): " & e.msg)
 
-  let imgKey = toHexPtr(img)
+  let imgKey = img.toHexPtr()
   ptable.add(imgKey, img)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(imgKey.cstring, -1))
@@ -340,7 +340,7 @@ proc pix_color_darken*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: c
   let 
     color = darken(colorObj, amount)
     paint = toSolidPaint(color)
-    paintKey = toHexPtr(paint)
+    paintKey = paint.toHexPtr()
 
   ptable.add(paintKey, paint)
 
@@ -378,7 +378,7 @@ proc pix_color_lighten*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: 
   let 
     color = lighten(colorObj, amount)
     paint = toSolidPaint(color)
-    paintKey = toHexPtr(paint)
+    paintKey = paint.toHexPtr()
 
   ptable.add(paintKey, paint)
 
@@ -416,7 +416,7 @@ proc pix_color_desaturate*(clientData: Tcl.TClientData, interp: Tcl.PInterp, obj
   let 
     color = desaturate(colorObj, amount)
     paint = toSolidPaint(color)
-    paintKey = toHexPtr(paint)
+    paintKey = paint.toHexPtr()
 
   ptable.add(paintKey, paint)
 
@@ -454,7 +454,7 @@ proc pix_color_saturate*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc:
   let 
     color = saturate(colorObj, amount)
     paint = toSolidPaint(color)
-    paintKey = toHexPtr(paint)
+    paintKey = paint.toHexPtr()
 
   ptable.add(paintKey, paint)
 
@@ -492,7 +492,7 @@ proc pix_color_spin*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cin
   let 
     color = spin(colorObj, degrees)
     paint = toSolidPaint(color)
-    paintKey = toHexPtr(paint)
+    paintKey = paint.toHexPtr()
 
   ptable.add(paintKey, paint)
 
@@ -600,7 +600,7 @@ proc pix_color_mix*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint
 
   let
     paint = toSolidPaint(color)
-    paintKey = toHexPtr(paint)
+    paintKey = paint.toHexPtr()
 
   ptable.add(paintKey, paint)
 
