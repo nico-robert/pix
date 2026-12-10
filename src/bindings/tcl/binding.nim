@@ -144,22 +144,15 @@ proc GetBytesFromObj*(interp: Tcl.PInterp, obj: Tcl.PObj, length: var Tcl.Size):
   else:
     return cast[cstring](tclGetByteArrayFromObj(obj, length))
 
-proc GetStringResult*(interp: Tcl.PInterp): cstring =
-  return GetString(GetObjResult(interp))
-
 proc `$`*(obj: Tcl.PObj): string =
-  let s = GetString(obj)
-  if s.isNil:
+  if obj.isNil:
     return ""
-  return $s
+  return $GetString(obj)
 
-proc `$`*(interp: Tcl.PInterp): string =
-  if interp.isNil:
+proc GetStringResult*(interp: Tcl.PInterp): string =
+  if interp.isNil: 
     return ""
-  let s = GetStringResult(interp)
-  if s.isNil:
-    return ""
-  return $s
+  return $GetObjResult(interp)
 
 proc InitStubs*(interp: Tcl.PInterp, version: cstring, exact: cint): cstring
   {.cdecl, importc: "Tcl_InitStubs", header: "tcl.h".}
