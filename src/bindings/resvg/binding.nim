@@ -172,7 +172,7 @@ proc options*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderResvgOpts) =
 
   # Dict
   if Tcl.ListObjGetElements(interp, objv, count, elements) != Tcl.OK:
-    raise newException(ValueError, $interp)
+    raise newException(ValueError, Tcl.GetStringResult(interp))
 
   if count mod 2 != 0:
     raise newException(ValueError,

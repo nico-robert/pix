@@ -37,7 +37,9 @@ proc setVar*(interp: Tcl.PInterp, name: string, value: int): cint =
   )
 
   if obj.isNil: 
-    return errorMSG(interp, "pix(error): " & $interp)
+    return errorMSG(
+      interp, "pix(error): " & Tcl.GetStringResult(interp)
+    )
 
   return Tcl.OK
 

@@ -41,7 +41,7 @@ template getFloat*(obj: Tcl.PObj, raiseOnError: static bool = false): float32 =
   var val: cdouble
   if Tcl.GetDoubleFromObj(interp, obj, val) != Tcl.OK:
     when raiseOnError:
-      raise newException(ValueError, $interp)
+      raise newException(ValueError, Tcl.GetStringResult(interp))
     else:
       return Tcl.ERROR
   val.float32
@@ -57,7 +57,7 @@ template getBool*(obj: Tcl.PObj, raiseOnError: static bool = false): bool =
   var val: cint
   if Tcl.GetBooleanFromObj(interp, obj, val) != Tcl.OK:
     when raiseOnError:
-      raise newException(ValueError, $interp)
+      raise newException(ValueError, Tcl.GetStringResult(interp))
     else:
       return Tcl.ERROR
   val.bool
@@ -71,7 +71,7 @@ template getInt*(obj: Tcl.PObj, raiseOnError: static bool = false): int =
   var val: cint
   if Tcl.GetIntFromObj(interp, obj, val) != Tcl.OK:
     when raiseOnError:
-      raise newException(ValueError, $interp)
+      raise newException(ValueError, Tcl.GetStringResult(interp))
     else:
       return Tcl.ERROR
   val.int
@@ -162,7 +162,7 @@ template getMtx*(obj: Tcl.PObj, raiseOnError: static bool = false): vmath.Mat3 =
 
   if Tcl.ListObjGetElements(interp, obj, count, elements) != Tcl.OK:
     when raiseOnError:
-      raise newException(ValueError, $interp)
+      raise newException(ValueError, Tcl.GetStringResult(interp))
     else:
       return Tcl.ERROR
   elif count != 9:
@@ -598,7 +598,7 @@ proc shadowOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, ptable: PixTable, opts:
 
   # Dict
   if Tcl.ListObjGetElements(interp, objv, count, elements) != Tcl.OK:
-    raise newException(ValueError, $interp)
+    raise newException(ValueError, Tcl.GetStringResult(interp))
 
   if count mod 2 != 0:
     raise newException(ValueError,
@@ -617,7 +617,7 @@ proc shadowOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, ptable: PixTable, opts:
       of "offset":
         if getListFloat(interp, value, x, y,
           "wrong # args: 'offset' should be {x y}") != Tcl.OK:
-          raise newException(ValueError, $interp)
+          raise newException(ValueError, Tcl.GetStringResult(interp))
         opts.offset = vec2(x, y)
       of "color":
         opts.color = getColor(value, ptable)
@@ -640,7 +640,7 @@ proc dictOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderOptions) 
 
   # Dict
   if Tcl.ListObjGetElements(interp, objv, count, elements) != Tcl.OK:
-    raise newException(ValueError, $interp)
+    raise newException(ValueError, Tcl.GetStringResult(interp))
 
   if count mod 2 != 0:
     raise newException(ValueError,
@@ -667,7 +667,7 @@ proc dictOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderOptions) 
           opts.blendMode = getEnum[BlendMode](value)
       of "dashes":
         if Tcl.ListObjGetElements(interp, value, dashescount, dasheselements) != Tcl.OK:
-          raise newException(ValueError, $interp)
+          raise newException(ValueError, Tcl.GetStringResult(interp))
         for j in 0..dashescount-1:
           opts.dashes.add(getFloat(dasheselements[j], true))
         # To get around pixie's problem when my list is not even,
@@ -697,7 +697,7 @@ proc fontOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderOptions) 
 
   # Dict
   if Tcl.ListObjGetElements(interp, objv, count, elements) != Tcl.OK:
-    raise newException(ValueError, $interp)
+    raise newException(ValueError, Tcl.GetStringResult(interp))
 
   if count mod 2 != 0:
     raise newException(ValueError,
@@ -725,7 +725,7 @@ proc fontOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderOptions) 
           opts.lineJoin = getEnum[LineJoin](value)
       of "dashes":
         if Tcl.ListObjGetElements(interp, value, dashescount, dasheselements) != Tcl.OK:
-          raise newException(ValueError, $interp)
+          raise newException(ValueError, Tcl.GetStringResult(interp))
 
         for j in 0..dashescount-1:
           opts.dashes.add(getFloat(dasheselements[j], true))
@@ -740,7 +740,7 @@ proc fontOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderOptions) 
       of "bounds":
         if getListFloat(interp, value, x, y,
           "wrong # args: 'bounds' should be {x y}") != Tcl.OK:
-          raise newException(ValueError, $interp)
+          raise newException(ValueError, Tcl.GetStringResult(interp))
 
         opts.bounds = vec2(x, y)
       else:
@@ -763,7 +763,7 @@ proc typeSetOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderOption
 
   # Dict
   if Tcl.ListObjGetElements(interp, objv, count, elements) != Tcl.OK:
-    raise newException(ValueError, $interp)
+    raise newException(ValueError, Tcl.GetStringResult(interp))
 
   if count mod 2 != 0:
     raise newException(ValueError,
@@ -784,7 +784,7 @@ proc typeSetOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderOption
       of "bounds":
         if getListFloat(interp, value, x, y,
           "wrong # args: 'bounds' should be {x y}") != Tcl.OK:
-          raise newException(ValueError, $interp)
+          raise newException(ValueError, Tcl.GetStringResult(interp))
         opts.bounds = vec2(x, y)
       else:
         raise newException(ValueError, 
