@@ -86,7 +86,7 @@ namespace eval ::pix {
         pix::ctx::fillRect $ctx {50 50} {100 100}
 
         # Save context in a image file (*.png|*.bmp|*.qoi|*.ppm)
-        pix::ctx::writeFile $ctx rectangle.png
+        pix::writeFile $ctx rectangle.png
 
         # Or display in label by example
         set p [image create photo]

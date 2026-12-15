@@ -1449,31 +1449,6 @@ proc pix_image_toGrayScale(clientData: Tcl.TClientData, interp: Tcl.PInterp, obj
 
   return Tcl.OK
 
-proc pix_image_writeFile(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
-  # Save image file.
-  #
-  # image    - [img]
-  # filePath - string (\*.png|\*.bmp|\*.qoi|\*.ppm)
-  #
-  # Returns: Nothing.
-  if objc != 3:
-    Tcl.WrongNumArgs(interp, 1, objv, "<img> filePath")
-    return Tcl.ERROR
-
-  # Image
-  let ptable = cast[PixTable](clientData)
-  let img = ptable.load(interp, objv[1], pixie.Image)
-  if img.isNil: return Tcl.ERROR
-
-  try:
-    # Call the writeFile method of the image to save the image to the
-    # file specified by filePath.
-    img.writeFile($objv[2])
-  except PixieError as e:
-    return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
-
-  return Tcl.OK
-
 proc pix_image_destroy(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
   # Destroy the [img] or all images if special word `all` is specified.
   #

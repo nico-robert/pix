@@ -190,6 +190,38 @@ proc pix_getKeys*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, 
 
   return Tcl.OK
 
+proc pix_writeFile*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
+  # Saves the image of an <img> or <ctx> handle to a file.
+  #
+  # handle   - [img] or [ctx]
+  # filePath - string (\*.png|\*.bmp|\*.qoi|\*.ppm)
+  #
+  # Returns: Nothing.
+  if objc != 3:
+    Tcl.WrongNumArgs(interp, 1, objv, "<img>|<ctx> filePath")
+    return Tcl.ERROR
+
+  let ptable = cast[PixTable](clientData)
+  let arg1 = $objv[1]
+
+  let img =
+    if ptable.has(arg1, pixie.Context):
+      ptable.get(arg1, pixie.Context).image
+    elif ptable.has(arg1, pixie.Image):
+      ptable.get(arg1, pixie.Image)
+    else:
+      return errorMSG(interp,
+        "pix(error): unknown <image> or <ctx> key object found '" & arg1 & "'"
+      )
+
+  try:
+    img.writeFile($objv[2])
+  except CatchableError as e:
+    return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
+
+  return Tcl.OK
+
+
 proc pix_toB64*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
   # Converts an [img] or [ctx] object into a base64-encoded string.
   #

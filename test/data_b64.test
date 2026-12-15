@@ -46,8 +46,8 @@ proc isEqual {obj b64} {
 
     if {$score > $tolComp} {
         puts stderr [format "isEqual score = %.5f (%.3f)" $score $tolComp]
-        pix::img::writeFile $mydiffimg \
-            [file join $tmpdir testdiff_[clock click].png]
+        pix::writeFile $mydiffimg \
+        [file join $tmpdir testdiff_[clock click].png]
         return 0
     }
     return 1

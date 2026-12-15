@@ -133,7 +133,6 @@ proc Pix_Init(interp: Tcl.PInterp): cint {.exportc, dynlib.} =
     "pix::ctx::fillStyle"         : pix_ctx_fillStyle,
     "pix::ctx::lineWidth"         : pix_ctx_lineWidth,
     "pix::ctx::miterLimit"        : pix_ctx_miterLimit,
-    "pix::ctx::writeFile"         : pix_ctx_writeFile,
     "pix::ctx::font"              : pix_ctx_font,
     "pix::ctx::fontSize"          : pix_ctx_fontSize,
     "pix::ctx::textAlign"         : pix_ctx_textAlign,
@@ -210,7 +209,6 @@ proc Pix_Init(interp: Tcl.PInterp): cint {.exportc, dynlib.} =
     "pix::img::getSize"        : pix_image_getSize,
     "pix::img::fillGradient"   : pix_image_fillGradient,
     "pix::img::destroy"        : pix_image_destroy,
-    "pix::img::writeFile"      : pix_image_writeFile,
     "pix::img::toGrayScale"    : pix_image_toGrayScale,
     "pix::img::drawTiled"      : pix_image_drawTiled,
     "pix::img::drawCopies"     : pix_image_drawCopies,
@@ -280,6 +278,7 @@ proc Pix_Init(interp: Tcl.PInterp): cint {.exportc, dynlib.} =
     "pix::fromB64"               : pix_fromB64,
     "pix::toBinary"              : pix_toBinary,
     "pix::degToRad"              : pix_deg2Rad,
+    "pix::writeFile"             : pix_writeFile,
     # Pix matrix commands
     "pix::mtx::rot"              : pix_matrix_rot,
     "pix::mtx::inv"              : pix_matrix_inv,

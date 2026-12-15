@@ -1517,41 +1517,6 @@ proc pix_ctx_scale(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint,
 
   return Tcl.OK
 
-proc pix_ctx_writeFile(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
-  # Save context to image file.
-  #
-  # context  - [ctx]
-  # filePath - string (\*.png|\*.bmp|\*.qoi|\*.ppm)
-  #
-  # The context is rendered into an image which is then saved to the
-  # file specified by $filePath.<br>
-  # Therefore, it's generally safer to specify the format separately
-  # from the file name, like so:
-  #```
-  # pix::ctx::writeFile $ctx 'image.png'
-  #```
-  #
-  # This ensures that the image is saved in the correct format regardless
-  # of the current format of the context.
-  #
-  # Returns: Nothing.
-  if objc != 3:
-    Tcl.WrongNumArgs(interp, 1, objv, "<ctx> filePath")
-    return Tcl.ERROR
-
-  # Context
-  let ptable = cast[PixTable](clientData)
-  let ctx = ptable.load(interp, objv[1], pixie.Context)
-  if ctx.isNil: return Tcl.ERROR
-
-  try:
-    # File
-    ctx.image.writeFile($objv[2])
-  except PixieError as e:
-    return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
-
-  return Tcl.OK
-
 proc pix_ctx_beginPath(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
   # Starts a new path by emptying the list of sub-paths.
   #
