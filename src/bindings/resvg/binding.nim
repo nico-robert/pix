@@ -5,7 +5,7 @@ import ./types as resvg
 export resvg
 import ../tcl/binding as Tcl
 import ../../core/pixparses
-import std/[strutils, options]
+import std/options
 import pixie
 
 type
