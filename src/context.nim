@@ -41,17 +41,10 @@ proc pix_context(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, o
     if getListInt(interp, objv[1], width, height, 
       "wrong # args: 'size' should be {width height}") != Tcl.OK:
       return Tcl.ERROR
-    
-    # Color or paint 
-    let arg2 = $objv[2]
 
     try:
       img = newImage(width, height)
-      # Color gets.
-      if ptable.has(arg2, pixie.Paint):
-        img.fill(ptable.get(arg2, pixie.Paint))
-      else:
-        img.fill(getColor(objv[2], ptable))
+      img.fill(getPaint(objv[2], ptable)) # Paint color
     except CatchableError as e:
       return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
@@ -86,14 +79,8 @@ proc pix_ctx_strokeStyle(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc:
   let ctx = ptable.load(interp, objv[1], pixie.Context)
   if ctx.isNil: return Tcl.ERROR
 
-  # Paint or string [color].
-  let arg2 = $objv[2]
-
   ctx.strokeStyle = try:
-    if ptable.has(arg2, pixie.Paint):
-      ptable.get(arg2, pixie.Paint) # Paint
-    else:
-      getColor(objv[2], ptable) # Color
+    getPaint(objv[2], ptable) # Paint color
   except InvalidColor as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
@@ -1265,14 +1252,8 @@ proc pix_ctx_fillStyle(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: c
   let ctx = ptable.load(interp, objv[1], pixie.Context)
   if ctx.isNil: return Tcl.ERROR
 
-  # Paint or string [color].
-  let arg2 = $objv[2]
-
   ctx.fillStyle = try:
-    if ptable.has(arg2, pixie.Paint):
-      ptable.get(arg2, pixie.Paint) # Paint
-    else:
-      getColor(objv[2], ptable) # Color
+    getPaint(objv[2], ptable) # Paint color
   except InvalidColor as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
