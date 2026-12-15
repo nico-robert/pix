@@ -475,7 +475,7 @@ proc parseColorHSV*(s: string): ColorHSV =
 proc parseColorRGBX*(s: string): ColorRGBX =
   # This procedure attempts to parse a color from a string input.
   #
-  # s - The color to check.
+  # s - The color to check, e.g. rgbx(255,0,0,255) (premultiplied alpha).
   #
   # Returns: A color in ColorRGBX format.
   var
@@ -492,19 +492,25 @@ proc parseColorRGBX*(s: string): ColorRGBX =
       inc endPos
 
     let value = try:
-       parseInt(s[start..<endPos]).uint8
+      parseInt(s[start..<endPos].strip())
     except ValueError as e:
       raise newException(InvalidColor, "invalid color format: " & e.msg)
 
-    if not (value >= 0 and value <= 255):
+    if value < 0 or value > 255:
       raise newException(InvalidColor, "the value must be between 0 and 255: " & s)
 
-    color[i] = value
+    color[i] = value.uint8
     start = endPos + 1
+
+  # Premultiplied alpha: r, g, b cannot exceed a.
+  if color[0] > color[3] or color[1] > color[3] or color[2] > color[3]:
+    raise newException(InvalidColor,
+      "premultiplied color: r, g, b must be <= alpha: " & s
+    )
 
   return rgbx(color[0], color[1], color[2], color[3])
 
-proc getColor*(obj: Tcl.PObj, ptable: PixTable): Color =
+proc getPaint*(obj: Tcl.PObj, ptable: PixTable): Paint =
   # This procedure attempts to parse a color from a string input.
   # The string can be in various formats such as hexalpha, colorRGBX
   # hex, or HTML color names.
@@ -525,13 +531,13 @@ proc getColor*(obj: Tcl.PObj, ptable: PixTable): Color =
   # a simple color format (e.g. {0.0 0.0 0.0 0.0})
   # a simple string html color name (e.g. red)
   #
-  # Returns: A `Color` object.
+  # Returns: A `Paint` object.
   let scolor = strip($obj)
   if scolor.len == 0:
     raise newException(InvalidColor, "Empty color string.")
 
   if ptable.has(scolor, pixie.Paint):
-    return ptable.get(scolor, pixie.Paint).color
+    return ptable.get(scolor, pixie.Paint)
 
   var myColor: Color
 
@@ -560,9 +566,18 @@ proc getColor*(obj: Tcl.PObj, ptable: PixTable): Color =
       chroma.parseHtmlName(scolor)
 
   # Add the color to the pix paint table.
-  ptable.add(scolor, toSolidPaint(color))
+  let paint = toSolidPaint(color)
+  ptable.add(scolor, paint)
 
-  return color
+  return paint
+
+proc getColor*(obj: Tcl.PObj, ptable: PixTable): Color =
+  # Same as getPaint, but only accepts a solid paint.
+  let paint = getPaint(obj, ptable)
+  if paint.kind != SolidPaint:
+    raise newException(InvalidColor, "Not a solid color: " & $obj)
+  
+  return paint.color
 
 proc styleValue*(ptable: PixTable, paint: pixie.Paint): string =
   # Describes a fill or stroke style of a context.
