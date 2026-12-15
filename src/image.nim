@@ -267,18 +267,11 @@ proc pix_image_fill(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint
   let img = ptable.load(interp, objv[1], pixie.Image)
   if img.isNil: return Tcl.ERROR
 
-  # Get fill value argument
-  let fillArg = $objv[2]
-
   # Handle paint object or color value
-  if ptable.has(fillArg, pixie.Paint):
-    img.fill(ptable.get(fillArg, pixie.Paint))
-  else:
-    try:
-      # Fall back to color parsing.
-      img.fill(getColor(objv[2], ptable))
-    except InvalidColor as e:
-      return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
+  try:
+    img.fill(getPaint(objv[2], ptable))
+  except InvalidColor as e:
+    return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
   return Tcl.OK
 
@@ -352,9 +345,7 @@ proc pix_image_fillpath(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: 
     if img.isNil: return Tcl.ERROR
 
   # Get path and paint/color arguments
-  let
-    pathArg = $objv[2]
-    paintArg = $objv[3]
+  let pathArg = $objv[2]
 
   # Handle optional matrix
   if objc == 5:
@@ -373,11 +364,7 @@ proc pix_image_fillpath(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: 
         parsePath(pathArg)
 
     # Get paint/color object
-    let paint = 
-      if ptable.has(paintArg, pixie.Paint): 
-        ptable.get(paintArg, pixie.Paint)
-      else: 
-        SomePaint(getColor(objv[3], ptable))
+    let paint = getPaint(objv[3], ptable)
 
     # Apply fill with or without matrix
     if hasMatrix:
@@ -442,9 +429,7 @@ proc pix_image_strokePath(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc
     img = ptable.load(interp, objv[1], pixie.Image)
     if img.isNil: return Tcl.ERROR
 
-  let
-    somepath  = $objv[2]
-    somepaint = $objv[3]
+  let somepath = $objv[2]
 
   try:
     pixParses.dictOptions(interp, objv[4], opts)
@@ -454,11 +439,7 @@ proc pix_image_strokePath(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc
         ptable.get(somepath, pixie.Path)
       else: 
         parsePath(somepath)
-    let paint = 
-      if ptable.has(somepaint, pixie.Paint): 
-        ptable.get(somepaint, pixie.Paint) 
-      else:
-        SomePaint(getColor(objv[3], ptable))
+    let paint = getPaint(objv[3], ptable)
 
     img.strokePath(
       path,
