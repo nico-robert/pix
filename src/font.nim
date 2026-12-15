@@ -67,9 +67,17 @@ proc pix_font_color(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint
   if font.isNil: return Tcl.ERROR
 
   try:
-    # Color gets.
-    font.paint.color = getColor(objv[2], ptable)
-  except InvalidColor as e:
+    # Color string only (a gradient or image paint is rejected).
+    let paint = getPaint(objv[2], ptable)
+    if paint.kind != SolidPaint:
+      raise newException(InvalidColor, "Not a solid color: " & $objv[2])
+
+    # Replaces only the first paint.
+    if font.paints.len == 0:
+      font.paints.add(paint)
+    else:
+      font.paints[0] = paint
+  except CatchableError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
   return Tcl.OK
@@ -921,9 +929,13 @@ proc pix_font_configure(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: 
   # **strikethrough**        : Boolean.
   # **size**                 : Double (pixels).
   # **lineHeight**           : Double (pixels).
-  # **color**                : Color string.
-  # **paint**                : [paint] object.
+  # **color**                : Color string (solid color only).
+  # **paint**                : [paint] object or color string.
+  # **paints**               : List of [paint] objects.
   # #EndTable
+  #
+  # Note: 'color' and 'paint' replace the whole paints list, so the
+  # order of the keys matters (the last one wins).
   #
   # Returns: Nothing.
   if objc != 3:
@@ -948,7 +960,7 @@ proc pix_font_configure(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: 
     )
 
   for i in countup(0, count - 1, 2):
-    let 
+    let
       mkey = Tcl.GetString(elements[i])
       value = elements[i+1]
     case mkey:
@@ -963,14 +975,22 @@ proc pix_font_configure(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: 
       of "lineHeight":
         font.lineHeight = value.getFloat()
       of "paint":
-        font.paint = try:
-          SomePaint(getColor(value, ptable))
-        except InvalidColor as e:
+        # Paint handle.
+        try:
+          font.paint = getPaint(value, ptable)
+        except CatchableError as e:
           return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
       of "color":
-        font.paint.color = try:
-          getColor(value, ptable)
-        except InvalidColor as e:
+        # Color string only (a gradient or image paint is rejected).
+        try:
+          let paint = getPaint(value, ptable)
+          if paint.kind != SolidPaint:
+            raise newException(InvalidColor, "Not a solid color: " & $value)
+          if font.paints.len == 0:
+            font.paints.add(paint)
+          else:
+            font.paints[0] = paint
+        except CatchableError as e:
           return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
       of "paints":
         if Tcl.ListObjGetElements(interp, value, countP, elementsP) != Tcl.OK:
@@ -984,7 +1004,7 @@ proc pix_font_configure(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: 
 
           font.paints = paints
       else:
-        return pixUtils.errorMSG(interp, 
+        return pixUtils.errorMSG(interp,
           "wrong # args: Key '" & $mkey & "' not supported."
         )
 
