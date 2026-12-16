@@ -126,7 +126,7 @@ proc pix_image_drawCopies(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc
   #
   # image       - [img]
   # path        - [path] the shape, around {0 0}
-  # coordinates - A flat list {x1 y1 x2 y2 ...}
+  # coordinates - A list of {x y} pairs {{x1 y1} {x2 y2} ...}
   # fillColor   - string [color]
   # strokeColor - string [color]
   # options     - A Tcl dict, the options of [img::strokePath] (optional).
@@ -161,15 +161,15 @@ proc pix_image_drawCopies(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc
 
   # Coordinates
   var
-    count: Tcl.Size
-    coords: Tcl.PPObj
+    count, len: Tcl.Size
+    coords, elements: Tcl.PPObj
+    x, y: float32
 
-  if Tcl.ListObjGetElements(interp, objv[3], count, coords) != Tcl.OK:
+  if Tcl.ListObjGetElements(interp, objv[3], count, elements) != Tcl.OK:
     return Tcl.ERROR
 
-  if count mod 2 != 0:
-    return pixUtils.errorMSG(interp,
-      "wrong # args: 'coordinates' should be {x1 y1 x2 y2 ...}")
+  if count == 0:
+    return Tcl.OK
 
   try:
     var opts = pixParses.RenderOptions()
@@ -231,8 +231,14 @@ proc pix_image_drawCopies(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc
 
     # Far positions are skipped before the conversion to integers.
     const farPosition = 1e7'f32
-    for i in countup(0, count - 1, 2):
-      let p = matrix * vec2(coords[i].getFloat(true), coords[i + 1].getFloat(true))
+    for i in 0 ..< count:
+      if Tcl.ListObjGetElements(interp, elements[i], len, coords) != Tcl.OK:
+        raise newException(ValueError, Tcl.GetStringResult(interp))
+      if len != 2:
+        raise newException(ValueError, 
+          "wrong # args: each point should be {x y}"
+        )
+      let p = matrix * vec2(coords[0].getFloat(true), coords[1].getFloat(true))
       if abs(p.x) > farPosition or abs(p.y) > farPosition: continue
       # Position in quarter pixels: the whole pixel and the stamp.
       let
