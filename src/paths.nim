@@ -46,7 +46,7 @@ proc pix_path_addCopies(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: 
   #
   # path1       - destination [path] object handle
   # path2       - source [path] object handle
-  # coordinates - A flat list {x1 y1 x2 y2 ...}
+  # coordinates - A list of {x y} pairs {{x1 y1} {x2 y2} ...}
   #
   # Returns: Nothing.
   if objc != 4:
@@ -66,17 +66,20 @@ proc pix_path_addCopies(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: 
   var
     count: Tcl.Size
     coords: Tcl.PPObj
+    x, y: float32
 
   if Tcl.ListObjGetElements(interp, objv[3], count, coords) != Tcl.OK:
     return Tcl.ERROR
 
-  if count mod 2 != 0:
-    return pixUtils.errorMSG(interp,
-      "wrong # args: 'coordinates' should be {x1 y1 x2 y2 ...}")
+  if count == 0:
+    return Tcl.OK
 
-  for i in countup(0, count - 1, 2):
+  for i in 0 ..< count:
+    if getListFloat(interp, coords[i], x, y, 
+      "wrong # args: each point should be {x y}") != Tcl.OK:
+      return Tcl.ERROR
     let copy = path2.copy()
-    copy.transform(translate(vec2(coords[i].getFloat(), coords[i + 1].getFloat())))
+    copy.transform(translate(vec2(x, y)))
     path.addPath(copy)
 
   return Tcl.OK
