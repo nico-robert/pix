@@ -279,6 +279,7 @@ proc Pix_Init(interp: Tcl.PInterp): cint {.exportc, dynlib.} =
     "pix::toBinary"              : pix_toBinary,
     "pix::degToRad"              : pix_deg2Rad,
     "pix::writeFile"             : pix_writeFile,
+    "pix::fromTkPhoto"           : pix_fromTkPhoto,
     # Pix matrix commands
     "pix::mtx::rot"              : pix_matrix_rot,
     "pix::mtx::inv"              : pix_matrix_inv,

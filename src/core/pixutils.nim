@@ -7,6 +7,7 @@ import ./pixtables
 import ./pixparses
 import std/[strutils, tables]
 import ../bindings/tcl/binding as Tcl
+import ../bindings/tk/binding as Tk
 
 proc errorMSG*(interp: Tcl.PInterp, errormsg: string): cint =
   # Sets the interpreter result to the error message.
@@ -221,6 +222,62 @@ proc pix_writeFile*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint
 
   return Tcl.OK
 
+proc pix_fromTkPhoto*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
+  # Creates a new image object from Tk photo.
+  #
+  # photo  - A Tk photo.
+  #
+  # Returns: A *new* handle [img] object.
+  if objc != 2:
+    Tcl.WrongNumArgs(interp, 1, objv, "photo")
+    return Tcl.ERROR
+
+  let 
+    photosource = Tcl.GetString(objv[1])
+    handle = Tk.FindPhoto(interp, photosource)
+
+  if handle == nil:
+    return pixUtils.errorMSG(interp, 
+      "pix(error): photo not found"
+    )
+
+  var blk: Tk.PhotoImageBlock
+
+  if Tk.PhotoGetImage(handle, blk) != Tcl.OK:
+    return Tcl.ERROR
+
+
+  let img =
+    try:
+      newImage(blk.width.int, blk.height.int)
+    except PixieError as e:
+      return errorMSG(interp, "pix(error): " & e.msg)
+
+  let
+    src = blk.pixelPtr
+    (ro, go, bo, ao) = (blk.offset[0].int, blk.offset[1].int,
+                        blk.offset[2].int, blk.offset[3].int)
+    hasAlpha = ao >= 0 and ao < blk.pixelSize.int
+
+  var dst = 0
+  for y in 0 ..< blk.height.int:
+    var p = y * blk.pitch.int
+    for x in 0 ..< blk.width.int:
+      let a = if hasAlpha: src[p + ao] else: 255'u8
+      # Tk is straight alpha, Pixie expects premultiplied
+      img.data[dst] = rgba(src[p + ro], src[p + go], src[p + bo], a).rgbx()
+      inc dst
+      p += blk.pixelSize.int
+
+  let 
+    ptable = cast[PixTable](clientData)
+    imgKey = img.toHexPtr()
+
+  ptable.add(imgKey, img)
+
+  Tcl.SetObjResult(interp, Tcl.NewStringObj(imgKey.cstring, -1))
+
+  return Tcl.OK
 
 proc pix_toB64*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
   # Converts an [img] or [ctx] object into a base64-encoded string.
