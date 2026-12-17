@@ -255,4 +255,16 @@ try {
     }
 }
 
+# Test 26
+set data [file join [file dirname [info script]] images turtle@10x.png]
+set img [image create photo -file $data]
+
+set imgtest   [pix::img::readImage $data]
+set tkImage   [pix::fromTkPhoto $img]
+set diffimage [pix::img::diff $tkImage $imgtest]
+
+if {[dict get $diff score] > 0.0} {
+    error "data test 26 doesn't match 'imgtest' with 'tkImage'"
+}
+
 exit 0
