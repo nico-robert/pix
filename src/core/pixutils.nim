@@ -2,6 +2,7 @@
 # Distributed under MIT license. Please see LICENSE for details.
 
 import pixie
+from pixie/paths {.all.} import commandsToShapes, pixelScale
 import pixie/blends
 import ./pixtables
 import ./pixparses
@@ -101,6 +102,17 @@ proc blendAt*(dst, stamp: pixie.Image, ox, oy: int, blendMode = NormalBlend) {.r
         s.b + ((d.b.uint32 * k) div 255).uint8,
         s.a + ((d.a.uint32 * k) div 255).uint8)
   {.pop.}
+
+proc flattenPath*(path: pixie.Path, mat: vmath.Mat3): seq[seq[Vec2]] =
+  # Converts a path into polylines (one per sub-path), in transformed coordinates.
+  const precision = 16'f32
+
+  let scale = max(pixelScale(mat), 1e-3'f32)
+  result = path.commandsToShapes(false, scale * precision)
+
+  for shape in result.mitems:
+    for point in shape.mitems:
+      point = mat * point
 
 proc pix_color_HTMLtoRGBA*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
   # Converts an HTML color string into an RGBA value and returns it as a Tcl list.

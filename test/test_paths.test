@@ -229,4 +229,43 @@ if {![isEqual $image $data_path_test15]} {
     error "data test 15 doesn't match with 'data_path_test15'"
 }
 
+# Test 16
+set path [pix::svg::toPath "M 0 0 H 100 V 100 M 500 500 L 530 540"]
+if {abs([pix::path::len $path] - 250) > 1e-3} {
+    error "pix::path::len should be 250 for lines and sub-paths."
+}
+
+set path [pix::path::new]
+pix::path::circle $path {50 50} 100
+if {abs([pix::path::len $path] - 628.3185) > 0.2} {
+    error "pix::path::len should be close to 628.32 for a circle."
+}
+if {abs([pix::path::len $path [pix::mtx::scale {3 3}]] - 1884.9556) > 0.6} {
+    error "pix::path::len should be close to 1884.96 for a scaled circle."
+}
+
+# Test 17
+set path  [pix::svg::toPath "M 0 0 H 100 V 100"]
+set halfPi [expr {acos(0)}]
+
+foreach {distance x y angle} [list \
+    -10   0   0  0       \
+     50  50   0  0       \
+    150 100  50  $halfPi \
+    999 100 100  $halfPi \
+] {
+    set p [pix::path::pointAt $path $distance]
+    if {
+        abs([dict get $p x] - $x) > 1e-3 ||
+        abs([dict get $p y] - $y) > 1e-3 ||
+        abs([dict get $p angle] - $angle) > 1e-3
+    } {
+        error "pix::path::pointAt at $distance should be {$x $y $angle}, got {$p}"
+    }
+}
+
+if {![catch {pix::path::pointAt [pix::path::new] 10}]} {
+    error "pix::path::pointAt should fail on an empty path."
+}
+
 exit 0

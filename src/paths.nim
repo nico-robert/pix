@@ -907,6 +907,115 @@ proc pix_path_toString*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: 
 
   return Tcl.OK
 
+proc pix_path_len(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
+  # Computes the total length of the path, all sub-paths included.
+  # Curves and arcs are flattened into line segments before measuring,
+  # so their length is approximate. The gap between two sub-paths (moveTo) is not counted,
+  # the closing segment of a closePath is.
+  #
+  # path      - [path] object handle
+  # transform - An optional 3x3 transformation matrix (optional:identityMatrix)
+  #
+  # Returns: A Tcl double value.
+  if objc notin [2, 3]:
+    Tcl.WrongNumArgs(interp, 1, objv, "<path> ?matrix?")
+    return Tcl.ERROR
+
+  # Path
+  let ptable = cast[PixTable](clientData)
+  let path = ptable.load(interp, objv[1], pixie.Path)
+  if path.isNil: return Tcl.ERROR
+
+  let mtx = if objc == 3: 
+      objv[2].getMtx() 
+    else: 
+      mat3()
+
+  let shapes = try:
+    pixUtils.flattenPath(path, mtx)
+  except PixieError as e:
+    return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
+
+  var length = 0.0
+  for shape in shapes:
+    for i in 1 ..< shape.len:
+      let (a, b) = (shape[i - 1], shape[i])
+      length += hypot(b.x.float - a.x.float, b.y.float - a.y.float)
+
+  Tcl.SetObjResult(interp, Tcl.NewDoubleObj(length))
+
+  return Tcl.OK
+
+proc pix_path_pointAt(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
+  # Computes the point and the direction of the path at a given distance
+  # from its start. The distance is clamped between 0 and the path length.
+  # Sub-paths are walked one after the other, the gap between them is not counted.
+  #
+  # path      - [path] object handle
+  # distance  - Double value
+  # transform - An optional 3x3 transformation matrix (optional:identityMatrix)
+  #
+  # Returns: A Tcl dictionary with keys {x y angle}, angle is the direction
+  # of the path in radians.
+  if objc notin [3, 4]:
+    Tcl.WrongNumArgs(interp, 1, objv, "<path> distance ?matrix?")
+    return Tcl.ERROR
+
+  # Path
+  let ptable = cast[PixTable](clientData)
+  let path = ptable.load(interp, objv[1], pixie.Path)
+  if path.isNil: return Tcl.ERROR
+
+  let 
+    distance = objv[2].getFloat()
+    mtx = if objc == 4: 
+      objv[3].getMtx() 
+    else: 
+      mat3()
+
+  let shapes = try:
+    pixUtils.flattenPath(path, mtx)
+  except PixieError as e:
+    return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
+
+  let target = max(distance, 0.0)
+  var
+    walked, x, y, angle: float
+    found = false
+
+  block search:
+    for shape in shapes:
+      for i in 1 ..< shape.len:
+        let
+          (a, b)   = (shape[i - 1], shape[i])
+          (dx, dy) = (b.x.float - a.x.float, b.y.float - a.y.float)
+          segLen   = hypot(dx, dy)
+
+        if segLen == 0: continue
+
+        # If target is beyond the path, t stays at 1 on the last segment.
+        let t = min((target - walked) / segLen, 1.0)
+        x = a.x.float + dx * t
+        y = a.y.float + dy * t
+        angle = arctan2(dy, dx)
+        found = true
+
+        if walked + segLen >= target: break search
+        walked += segLen
+
+  if not found:
+    return pixUtils.errorMSG(interp, "pix(error): path has no length")
+
+  let dict = Tcl.NewDictObj()
+  for (key, value) in {"x": x, "y": y, "angle": angle}:
+    discard Tcl.DictObjPut(
+      nil, dict, Tcl.NewStringObj(key.cstring, -1), Tcl.NewDoubleObj(value)
+    )
+
+  Tcl.SetObjResult(interp, dict)
+
+  return Tcl.OK
+
 proc pix_path_destroy(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
   # Destroy the [path] or all paths if special word `all` is specified.
   # 
