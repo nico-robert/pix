@@ -232,9 +232,7 @@ proc pix_fromTkPhoto*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: ci
     Tcl.WrongNumArgs(interp, 1, objv, "photo")
     return Tcl.ERROR
 
-  let 
-    photosource = Tcl.GetString(objv[1])
-    handle = Tk.FindPhoto(interp, photosource)
+  let handle = Tk.FindPhoto(interp, Tcl.GetString(objv[1]))
 
   if handle == nil:
     return pixUtils.errorMSG(interp, 
@@ -243,9 +241,12 @@ proc pix_fromTkPhoto*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: ci
 
   var blk: Tk.PhotoImageBlock
 
-  if Tk.PhotoGetImage(handle, blk) != Tcl.OK:
-    return Tcl.ERROR
+  discard Tk.PhotoGetImage(handle, blk)
 
+  if blk.pixelSize != 4:
+    return errorMSG(
+      interp, "pix(error): Unsupported pixelsize in photo image."
+    )
 
   let img =
     try:
@@ -255,17 +256,18 @@ proc pix_fromTkPhoto*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: ci
 
   let
     src = blk.pixelPtr
-    (ro, go, bo, ao) = (blk.offset[0].int, blk.offset[1].int,
-                        blk.offset[2].int, blk.offset[3].int)
-    hasAlpha = ao >= 0 and ao < blk.pixelSize.int
+    ro = blk.offset[0].int
+    go = blk.offset[1].int
+    bo = blk.offset[2].int
+    ao = blk.offset[3].int
 
   var dst = 0
   for y in 0 ..< blk.height.int:
     var p = y * blk.pitch.int
     for x in 0 ..< blk.width.int:
-      let a = if hasAlpha: src[p + ao] else: 255'u8
-      # Tk is straight alpha, Pixie expects premultiplied
-      img.data[dst] = rgba(src[p + ro], src[p + go], src[p + bo], a).rgbx()
+      img.data[dst] = rgba(
+        src[p + ro], src[p + go], src[p + bo], src[p + ao]
+      ).rgbx()
       inc dst
       p += blk.pixelSize.int
 
