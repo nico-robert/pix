@@ -268,4 +268,23 @@ if {![catch {pix::path::pointAt [pix::path::new] 10}]} {
     error "pix::path::pointAt should fail on an empty path."
 }
 
+# Test 18
+set path [pix::svg::toPath "M 0 0 H 100 V 100 M 500 500 H 600"]
+
+foreach {start end expected} {
+    50  150 "M50 0 L100 0 L100 50"
+    -10 999 "M0 0 L100 0 L100 100 M500 500 L600 500"
+    150 250 "M100 50 L100 100 M500 500 L550 500"
+} {
+    set part [pix::path::trim $path $start $end]
+    set ref  [pix::svg::toPath $expected]
+    if {[pix::path::toString $part] ne [pix::path::toString $ref]} {
+        error "pix::path::trim $start $end : expected {$expected}, got {[pix::path::toString $part]}"
+    }
+}
+
+if {[pix::path::len [pix::path::trim $path 80 20]] != 0} {
+    error "pix::path::trim should return an empty path when start >= end."
+}
+
 exit 0

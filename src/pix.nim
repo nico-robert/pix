@@ -173,6 +173,7 @@ proc Pix_Init(interp: Tcl.PInterp): cint {.exportc, dynlib.} =
     "pix::path::polyLine"          : pix_path_polyLine,
     "pix::path::len"               : pix_path_len,
     "pix::path::pointAt"           : pix_path_pointAt,
+    "pix::path::trim"              : pix_path_trim,
     "pix::path::destroy"           : pix_path_destroy,
 
     # Image commands

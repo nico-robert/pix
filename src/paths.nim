@@ -1016,6 +1016,83 @@ proc pix_path_pointAt(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: ci
 
   return Tcl.OK
 
+proc pix_path_trim(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
+  # Extracts the part of a path located between two distances from its start.
+  # Distances are clamped to the path length. If start >= end,
+  # the returned path is empty.
+  #
+  # path      - [path] object handle
+  # start     - Double value
+  # end       - Double value
+  # transform - An optional 3x3 transformation matrix (optional:identityMatrix)
+  #
+  # Returns: A *new* handle [path] object, made of line segments.
+  if objc notin [4, 5]:
+    Tcl.WrongNumArgs(interp, 1, objv, "<path> start end ?matrix?")
+    return Tcl.ERROR
+
+  # Path
+  let ptable = cast[PixTable](clientData)
+  let path = ptable.load(interp, objv[1], pixie.Path)
+  if path.isNil: return Tcl.ERROR
+
+  # Distances
+  let 
+    start = objv[2].getFloat()
+    stop  = objv[3].getFloat()
+    mtx = if objc == 5: 
+      objv[4].getMtx() 
+    else: 
+      mat3()
+
+  let shapes = try:
+    path.flattenPath(mtx)
+  except PixieError as e:
+    return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
+
+  let
+    (first, last) = (max(start, 0.0), stop)
+    trimmed = newPath()
+
+  if first < last:
+    var walked = 0.0
+
+    for shape in shapes:
+      let shapeStart = walked
+      var drawing = false
+
+      for i in 1 ..< shape.len:
+        let
+          (ax, ay) = (shape[i - 1].x.float, shape[i - 1].y.float)
+          (dx, dy) = (shape[i].x.float - ax, shape[i].y.float - ay)
+          segLen   = hypot(dx, dy)
+
+        if segLen == 0: continue
+
+        let segEnd = walked + segLen
+        if segEnd > first and walked < last:
+          let
+            t0 = max((first - walked) / segLen, 0.0)
+            t1 = min((last  - walked) / segLen, 1.0)
+          if not drawing:
+            trimmed.moveTo(float32(ax + dx * t0), float32(ay + dy * t0))
+            drawing = true
+          trimmed.lineTo(float32(ax + dx * t1), float32(ay + dy * t1))
+
+        walked = segEnd
+
+      # A closed sub-path kept entirely stays closed (proper line join).
+      if drawing and shape.len > 2 and shape[0] == shape[^1] and
+         first <= shapeStart and last >= walked - 1e-6:
+        trimmed.closePath()
+
+  let key = trimmed.toHexPtr()
+  ptable.add(key, trimmed)
+
+  Tcl.SetObjResult(interp, Tcl.NewStringObj(key.cstring, -1))
+
+  return Tcl.OK
+
 proc pix_path_destroy(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
   # Destroy the [path] or all paths if special word `all` is specified.
   # 
