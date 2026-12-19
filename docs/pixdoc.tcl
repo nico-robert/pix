@@ -356,6 +356,7 @@ foreach {file_name var} {
     blur.tcl image gradient.tcl image heart.tcl image image_tiled.tcl image
     line.tcl ctx masking.tcl image rounded_rectangle.tcl ctx shadow.tcl image
     square.tcl ctx text_spans.tcl image text.tcl image tiger.tcl image
+    glow.tcl ctx
 } {
     set ex [parseExample [file join $dirpix examples $file_name]]
     source [file join $dirpix examples $file_name]
