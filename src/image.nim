@@ -538,7 +538,7 @@ proc pix_image_shadow(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: ci
   # image   - [img]
   # options - dict (offset, spread, blur, [color])
   #
-  # Returns: Nothing.
+  # Returns: A *new* handle [img] object.
   if objc != 3:
     Tcl.WrongNumArgs(interp, 1, objv,
       "<img> {?offset value spread value ...?}"
