@@ -442,18 +442,9 @@ proc pix_color_darken*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: c
       "pix(error): 'amount' value must be between 0 and 1."
     )
 
-  let 
-    color = darken(colorObj, amount)
-    paint = toSolidPaint(color)
-    paintKey = paint.toHexPtr()
+  let color = darken(colorObj, amount)
 
-  ptable.add(paintKey, paint)
-
-  Tcl.SetObjResult(interp, Tcl.NewStringObj(
-    cstring(color.toHexAlpha()), -1
-  ))
-
-  return Tcl.OK
+  return colorResult(interp, ptable, color)
 
 proc pix_color_lighten*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
   # Lightens the color by amount 0-1.
@@ -480,18 +471,9 @@ proc pix_color_lighten*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: 
       "pix(error): 'amount' value must be between 0 and 1."
     )
 
-  let 
-    color = lighten(colorObj, amount)
-    paint = toSolidPaint(color)
-    paintKey = paint.toHexPtr()
+  let color = lighten(colorObj, amount)
 
-  ptable.add(paintKey, paint)
-
-  Tcl.SetObjResult(interp, Tcl.NewStringObj(
-    cstring(color.toHexAlpha()), -1
-  ))
-
-  return Tcl.OK
+  return colorResult(interp, ptable, color)
 
 proc pix_color_desaturate*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
   # Desaturate (makes grayer) the color by amount 0-1.
@@ -518,18 +500,9 @@ proc pix_color_desaturate*(clientData: Tcl.TClientData, interp: Tcl.PInterp, obj
       "pix(error): 'amount' value must be between 0 and 1."
     )
 
-  let 
-    color = desaturate(colorObj, amount)
-    paint = toSolidPaint(color)
-    paintKey = paint.toHexPtr()
+  let color = desaturate(colorObj, amount)
 
-  ptable.add(paintKey, paint)
-
-  Tcl.SetObjResult(interp, Tcl.NewStringObj(
-    cstring(color.toHexAlpha()), -1
-  ))
-
-  return Tcl.OK
+  return colorResult(interp, ptable, color)
 
 proc pix_color_saturate*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
   # Saturates (makes brighter) the color by amount 0-1.
@@ -556,18 +529,9 @@ proc pix_color_saturate*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc:
       "pix(error): 'amount' value must be between 0 and 1."
     )
 
-  let 
-    color = saturate(colorObj, amount)
-    paint = toSolidPaint(color)
-    paintKey = paint.toHexPtr()
+  let color = saturate(colorObj, amount)
 
-  ptable.add(paintKey, paint)
-
-  Tcl.SetObjResult(interp, Tcl.NewStringObj(
-    cstring(color.toHexAlpha()), -1
-  ))
-
-  return Tcl.OK
+  return colorResult(interp, ptable, color)
 
 proc pix_color_spin*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
   # Rotates the hue of the color by degrees (0-360).
@@ -594,18 +558,9 @@ proc pix_color_spin*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cin
       "pix(error): 'degrees' value must be between 0 and 360."
     )
 
-  let 
-    color = spin(colorObj, degrees)
-    paint = toSolidPaint(color)
-    paintKey = paint.toHexPtr()
+  let color = spin(colorObj, degrees)
 
-  ptable.add(paintKey, paint)
-
-  Tcl.SetObjResult(interp, Tcl.NewStringObj(
-    cstring(color.toHexAlpha()), -1
-  ))
-
-  return Tcl.OK
+  return colorResult(interp, ptable, color)
 
 proc pix_color_distance*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
   # A distance function based on CIEDE2000 color difference formula.
@@ -703,14 +658,4 @@ proc pix_color_mix*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint
     else:
       mix(color1, color2)
 
-  let
-    paint = toSolidPaint(color)
-    paintKey = paint.toHexPtr()
-
-  ptable.add(paintKey, paint)
-
-  Tcl.SetObjResult(interp, Tcl.NewStringObj(
-    cstring(color.toHexAlpha()), -1
-  ))
-
-  return Tcl.OK
+  return colorResult(interp, ptable, color)

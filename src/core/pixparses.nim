@@ -579,6 +579,18 @@ proc getColor*(obj: Tcl.PObj, ptable: PixTable): Color =
   
   return paint.color
 
+proc colorResult*(interp: Tcl.PInterp, ptable: PixTable, color: Color): cint =
+  # Registers the color in the paint table (key = hexAlpha string)
+  # and returns it as the Tcl result.
+  let hex = color.toHexAlpha()
+  ptable.add(hex, toSolidPaint(color))
+
+  Tcl.SetObjResult(
+    interp, Tcl.NewStringObj(hex.cstring, -1)
+  )
+
+  return Tcl.OK
+
 proc styleValue*(ptable: PixTable, paint: pixie.Paint): string =
   # Describes a fill or stroke style of a context.
   #
