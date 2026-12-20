@@ -301,8 +301,10 @@ proc pix_ctx_arc(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, o
   # context     - [ctx]
   # coordinates - A list {x y}
   # radius      - Double value
-  # angleStart  - Double value (radian)
-  # angleEnd    - Double value (radian)
+  # angleStart  - Double value (radians), or a number 
+  #               followed by a unit: `deg` or `rad`
+  # angleEnd    - Double value (radians), or a number 
+  #               followed by a unit: `deg` or `rad`
   # ccw         - Boolean value (optional:false)
   #
   # Returns: Nothing.
@@ -328,8 +330,8 @@ proc pix_ctx_arc(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, o
 
   let 
     r  = objv[3].getFloat()
-    a0 = objv[4].getFloat()
-    a1 = objv[5].getFloat()
+    a0 = objv[4].getAngle()
+    a1 = objv[5].getAngle()
 
   if objc == 7:
     ccw = objv[6].getBool()
@@ -798,7 +800,8 @@ proc pix_ctx_rotate(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint
   # Applies a rotation to the transformation matrix.
   #
   # context - [ctx]
-  # angle   - double (radians)
+  # angle   - Double value (radians), or a number 
+  #           followed by a unit: `deg` or `rad`
   #
   # The rotation is centered at the origin (0,0) and moves 
   # counter-clockwise.
@@ -814,7 +817,7 @@ proc pix_ctx_rotate(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint
   if ctx.isNil: return Tcl.ERROR
 
   # Angle
-  ctx.rotate(objv[2].getFloat())
+  ctx.rotate(objv[2].getAngle())
 
   return Tcl.OK
 

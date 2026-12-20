@@ -87,32 +87,37 @@ proc pix_path_addCopies(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: 
 proc pix_path_angleToMiterLimit(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
   # Converts miter-limit-angle to miter-limit-ratio.
   # 
-  # angle - Double value (radian)
+  # angle - Double value (radians), or a number 
+  #         followed by a unit: `deg` or `rad`
   #
   # Returns: A Tcl double value.
   if objc != 2:
     Tcl.WrongNumArgs(interp, 1, objv, "angle")
     return Tcl.ERROR
 
-  let miterLimit = angleToMiterLimit(objv[1].getFloat())
-
-  Tcl.SetObjResult(interp, Tcl.NewDoubleObj(miterLimit))
+  Tcl.SetObjResult(interp, Tcl.NewDoubleObj(
+    angleToMiterLimit(objv[1].getAngle()))
+  )
 
   return Tcl.OK
 
 proc pix_path_miterLimitToAngle(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
   # Converts miter-limit-ratio to miter-limit-angle.
-  # 
-  # angle - Double value (radian)
   #
-  # Returns: A Tcl double value.
+  # limit - Double value (>= 1)
+  #
+  # Returns: A Tcl double value in radians.
   if objc != 2:
-    Tcl.WrongNumArgs(interp, 1, objv, "angle")
+    Tcl.WrongNumArgs(interp, 1, objv, "limit")
     return Tcl.ERROR
 
-  let miterLimit = miterLimitToAngle(objv[1].getFloat())
+  let limit = objv[1].getFloat()
 
-  Tcl.SetObjResult(interp, Tcl.NewDoubleObj(miterLimit))
+  if limit < 1'f32:
+    return pixUtils.errorMSG(interp,
+      "pix(error): invalid miter limit '" & $limit & "' (expected a value >= 1)")
+
+  Tcl.SetObjResult(interp, Tcl.NewDoubleObj(miterLimitToAngle(limit)))
 
   return Tcl.OK
 
@@ -122,8 +127,10 @@ proc pix_path_arc(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, 
   # path         - [path]
   # coordinates  - A list {x y}
   # radius       - Double value
-  # angle0       - Double value (radian)
-  # angle1       - Double value (radian)
+  # angle0       - Double value (radians), or a number 
+  #                followed by a unit: `deg` or `rad`
+  # angle1       - Double value (radians), or a number 
+  #                followed by a unit: `deg` or `rad`
   # ccw          - Boolean value (optional:false)
   #
   # Returns: Nothing.
@@ -149,8 +156,8 @@ proc pix_path_arc(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, 
 
   let 
     r  = objv[3].getFloat()
-    a0 = objv[4].getFloat()
-    a1 = objv[5].getFloat()
+    a0 = objv[4].getAngle()
+    a1 = objv[5].getAngle()
 
   # CCW
   if objc == 7:

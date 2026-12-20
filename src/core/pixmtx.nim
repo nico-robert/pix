@@ -9,7 +9,8 @@ import ../bindings/tcl/binding as Tcl
 proc pix_matrix_rot*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
   # Creates a transformation rotation matrix or multiplies an existing one.
   #
-  # angle  - Double value (in radians).
+  # angle  - Double value (radians), or a number 
+  #          followed by a unit: `deg` or `rad`
   # matrix - Optional Tcl list of 9 numbers representing an input 3x3 matrix (optional:identityMatrix).
   #
   # Returns: The rotated 3x3 matrix as a Tcl list of 9 elements.
@@ -19,7 +20,7 @@ proc pix_matrix_rot*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cin
 
   var matrix3: vmath.Mat3
 
-  let angle = objv[1].getFloat()
+  let angle = objv[1].getAngle()
 
   if objc == 3:
     matrix3 = objv[2].getMtx()
