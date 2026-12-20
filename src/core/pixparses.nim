@@ -2,7 +2,7 @@
 # Distributed under MIT license. Please see LICENSE for details.
 
 import pixie
-import std/[strutils, cstrutils]
+import std/[strutils, cstrutils, parseutils]
 import ./pixtables
 import ../bindings/tcl/binding as Tcl
 
@@ -146,6 +146,64 @@ proc getListFloat*(interp: Tcl.PInterp, objv: Tcl.PObj, v1, v2: var float32, err
   v2 = elements[1].getFloat()
 
   return Tcl.OK
+
+template getAngle*(obj: Tcl.PObj, raiseOnError: static bool = false): float32 =
+  # Parses an angle and converts it to radians.
+  #
+  # obj - A number followed by an optional unit: `deg` or `rad`.
+  #       Without unit, the value is in radians.
+  #       Examples: "90deg", "1.5rad", "1.5".
+  #
+  # Returns: The angle in radians.
+  let s = Tcl.GetString(obj)
+  var
+    first = 0
+    last  = s.len - 1
+    value: float64
+    valid = false
+
+  # Skips leading and trailing spaces.
+  while first <= last and s[first] in Whitespace: inc first
+  while last >= first and s[last] in Whitespace: dec last
+
+  # Reads the number, `used` is the count of 
+  # characters consumed (0 on failure).
+  let used = 
+    if first <= last: 
+      parseutils.parseFloat(s.toOpenArray(first, last), value) else: 0
+
+  if used > 0:
+    valid = true
+    # Tcl 8 doesn't accept `1_0`.
+    for i in first ..< first + used:
+      if s[i] == '_': valid = false
+
+    # A number alone is already in radians, 
+    # otherwise the rest must be a unit.
+    var p = first + used
+    if valid and p <= last:
+      while p <= last and s[p] in Whitespace: inc p
+      if last - p + 1 == 3:
+        let u = [s[p].toLowerAscii, s[p + 1].toLowerAscii, s[p + 2].toLowerAscii]
+        if u == ['d', 'e', 'g']: 
+          value = value.toRadians()
+        elif u != ['r', 'a', 'd']: 
+          valid = false
+      else:
+        valid = false
+
+  if not valid or classify(value) notin {fcNormal, fcSubnormal, fcZero}:
+    let msg = "invalid angle '" & $s & 
+    "' (expected a number, optionally followed by 'deg' or 'rad')"
+    when raiseOnError:
+      raise newException(ValueError, msg)
+    else:
+      Tcl.SetObjResult(interp, Tcl.NewStringObj(
+        ("pix(error): " & msg).cstring, -1)
+      )
+      return Tcl.ERROR
+
+  value.float32
 
 template getMtx*(obj: Tcl.PObj, raiseOnError: static bool = false): vmath.Mat3 =
   # Parses a 3x3 matrix from a Tcl object.
