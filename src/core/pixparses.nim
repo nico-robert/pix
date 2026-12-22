@@ -282,8 +282,8 @@ proc toDictObj*(img: pixie.Image): Tcl.PObj =
   
   return dict
 
-proc toDictObj*(c: Color): Tcl.PObj =
-  # Converts a colour in Color format into a Tcl dictionary.
+proc toDictObj*(c: Color|ColorRGBX): Tcl.PObj =
+  # Converts a colour in Color|ColorRGBX format into a Tcl dictionary.
   #
   # c - The color to convert.
   #
@@ -294,24 +294,10 @@ proc toDictObj*(c: Color): Tcl.PObj =
   for key, value in c.fieldPairs:
     discard Tcl.DictObjPut(
       nil, dict, Tcl.NewStringObj(key.cstring, -1),
-      Tcl.NewDoubleObj(cdouble(value))
-    )
-
-  return dict
-
-proc toDictObj*(c: ColorRGBX): Tcl.PObj =
-  # Converts a colour in ColorRGBX format into a Tcl dictionary.
-  #
-  # c - The color to convert.
-  #
-  # Returns: A Tcl dict with the color properties.
-
-  let dict = Tcl.NewDictObj()
-
-  for key, value in c.fieldPairs:
-    discard Tcl.DictObjPut(
-      nil, dict, Tcl.NewStringObj(key.cstring, -1),
-      Tcl.NewIntObj(cint(value))
+      when value is SomeFloat:
+        Tcl.NewDoubleObj(value.cdouble)
+      else:
+        Tcl.NewIntObj(value.cint)
     )
 
   return dict
