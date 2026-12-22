@@ -277,9 +277,12 @@ proc pix_fromTkPhoto*(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: ci
   for y in 0 ..< blk.height.int:
     var p = y * blk.pitch.int
     for x in 0 ..< blk.width.int:
-      img.data[dst] = rgba(
-        src[p + ro], src[p + go], src[p + bo], src[p + ao]
-      ).rgbx()
+      let a = src[p + ao]
+      img.data[dst] = 
+        if a == 255: 
+          rgbx(src[p + ro], src[p + go], src[p + bo], 255)
+        else: 
+          rgba(src[p + ro], src[p + go], src[p + bo], a).rgbx()
       inc dst
       p += blk.pixelSize.int
 
