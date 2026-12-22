@@ -83,10 +83,8 @@ proc load*(pt: PixTable, interp: Tcl.PInterp, obj: Tcl.PObj, T: typedesc): T =
   # If found, it returns the associated object.
   # If not found, it sets an error message on the given interp and returns nil.
   let key = $obj
+  result = pt.tbl(T).getOrDefault(key)
 
-  if not pt.tbl(T).hasKey(key):
+  if result.isNil:
     let msg = "pix(error): unknown <" & label(T) & "> key object found: '" & key & "'."
     Tcl.SetObjResult(interp, Tcl.NewStringObj(msg.cstring, -1))
-    return nil
-
-  return pt.tbl(T)[key]
