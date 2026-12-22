@@ -730,7 +730,13 @@ proc dictOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderOptions) 
       of "lineCap":
           opts.lineCap = getEnum[LineCap](value)
       of "miterLimit":
-        opts.miterLimit = getFloat(value, true)
+        let limit = getFloat(value, true)
+        if limit < 1'f32:
+          raise newException(
+            ValueError, 
+            "invalid miter limit '" & $limit & "' (expected a value >= 1)"
+          )
+        opts.miterLimit = limit
       of "lineJoin":
           opts.lineJoin = getEnum[LineJoin](value)
       of "blendMode":
@@ -785,7 +791,13 @@ proc fontOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderOptions) 
       of "transform":
         opts.transform = getMtx(value, true)
       of "miterLimit":
-        opts.miterLimit = getFloat(value, true)
+        let limit = getFloat(value, true)
+        if limit < 1'f32:
+          raise newException(
+            ValueError, 
+            "invalid miter limit '" & $limit & "' (expected a value >= 1)"
+          )
+        opts.miterLimit = limit
       of "hAlign":
           opts.hAlign = getEnum[HorizontalAlignment](value)
       of "vAlign":
