@@ -25,6 +25,9 @@ proc GetIntFromObj*(interp: Tcl.PInterp, objPtr: Tcl.PObj, intPtr: var cint): ci
 proc GetString*(objPtr: Tcl.PObj): cstring
   {.cdecl, importc: "Tcl_GetString", header: "tcl.h".}
 
+proc GetStringFromObj*(objPtr: Tcl.PObj, lengthPtr: var Tcl.Size): cstring
+  {.cdecl, importc: "Tcl_GetStringFromObj", header: "tcl.h".}
+
 proc ListObjAppendElement*(interp: Tcl.PInterp, listPtr: Tcl.PObj, objPtr: Tcl.PObj): cint
   {.cdecl, importc: "Tcl_ListObjAppendElement", header: "tcl.h".}
 
