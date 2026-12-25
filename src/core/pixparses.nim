@@ -155,13 +155,15 @@ template getAngle*(obj: Tcl.PObj, raiseOnError: static bool = false): float32 =
   #       Examples: "90deg", "1.5rad", "1.5".
   #
   # Returns: The angle in radians.
-  let s = Tcl.GetString(obj)
-  var
+  var 
+    n: Tcl.Size
     first = 0
-    last  = s.len - 1
-    value: float64
     valid = false
+    value: float64
 
+  let s = Tcl.GetStringFromObj(obj, n)
+  var last = n - 1
+    
   # Skips leading and trailing spaces.
   while first <= last and s[first] in Whitespace: inc first
   while last >= first and s[last] in Whitespace: dec last
@@ -192,7 +194,7 @@ template getAngle*(obj: Tcl.PObj, raiseOnError: static bool = false): float32 =
       else:
         valid = false
 
-  if not valid or classify(value) notin {fcNormal, fcSubnormal, fcZero}:
+  if not valid or classify(value.float32) notin {fcNormal, fcSubnormal, fcZero}:
     let msg = "invalid angle '" & $s & 
     "' (expected a number, optionally followed by 'deg' or 'rad')"
     when raiseOnError:
