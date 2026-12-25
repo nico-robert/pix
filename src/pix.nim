@@ -3,7 +3,7 @@
 
 import pixie, pixie/fileformats/svg
 import std/[strutils, parsecfg, streams, tables, unicode]
-import core/[pixtables, pixparses, pixutils, pixobj, pixieprivate]
+import core/[pixtables, pixparses, pixutils, pixprivate, pixmtx]
 
 when defined(x11):
   import core/piximg as X11
@@ -65,12 +65,6 @@ proc Pix_Init(interp: Tcl.PInterp): cint {.exportc, dynlib.} =
   # Package
   if Tcl.PkgProvideEx(interp, "pix", PIX_VERSION.cstring, nil) != Tcl.OK:
     return Tcl.ERROR
-
-  # Object types
-  let colorObjType = createPixColorObjType(interp)
-  if colorObjType.isNil:
-    return Tcl.ERROR
-  Tcl.RegisterObjType(colorObjType)
 
   # Table of pix objects.
   let ptable = createPixTable()
@@ -139,16 +133,12 @@ proc Pix_Init(interp: Tcl.PInterp): cint {.exportc, dynlib.} =
     "pix::ctx::fillStyle"         : pix_ctx_fillStyle,
     "pix::ctx::lineWidth"         : pix_ctx_lineWidth,
     "pix::ctx::miterLimit"        : pix_ctx_miterLimit,
-    "pix::ctx::writeFile"         : pix_ctx_writeFile,
     "pix::ctx::font"              : pix_ctx_font,
     "pix::ctx::fontSize"          : pix_ctx_fontSize,
     "pix::ctx::textAlign"         : pix_ctx_textAlign,
-    "pix::ctx::get"               : pix_ctx_get,
     "pix::ctx::getInfoStruct"     : pix_ctx_getInfoStruct,
     "pix::ctx::globalAlpha"       : pix_ctx_globalAlpha,
     "pix::ctx::textBaseline"      : pix_ctx_textBaseline,
-    "pix::ctx::fillPath"          : pix_ctx_fillPath,
-    "pix::ctx::strokePath"        : pix_ctx_strokePath,
     "pix::ctx::getSize"           : pix_ctx_getSize,
     "pix::ctx::getImage"          : pix_ctx_getImage,
     "pix::ctx::destroy"           : pix_ctx_destroy,
@@ -178,8 +168,12 @@ proc Pix_Init(interp: Tcl.PInterp): cint {.exportc, dynlib.} =
     "pix::path::strokeOverlaps"    : pix_path_strokeOverlaps,
     "pix::path::transform"         : pix_path_transform,
     # Undocumented path commands.
+    "pix::path::toString"          : pix_path_toString,
     "pix::path::polyPath"          : pix_path_polyPath,
     "pix::path::polyLine"          : pix_path_polyLine,
+    "pix::path::len"               : pix_path_len,
+    "pix::path::pointAt"           : pix_path_pointAt,
+    "pix::path::trim"              : pix_path_trim,
     "pix::path::destroy"           : pix_path_destroy,
 
     # Image commands
@@ -189,7 +183,6 @@ proc Pix_Init(interp: Tcl.PInterp): cint {.exportc, dynlib.} =
     "pix::img::ceil"           : pix_image_ceil,
     "pix::img::diff"           : pix_image_diff,
     "pix::img::draw"           : pix_image_draw,
-    "pix::img::drawCopies"     : pix_image_drawCopies,
     "pix::img::fill"           : pix_image_fill,
     "pix::img::flipHorizontal" : pix_image_flipHorizontal,
     "pix::img::flipVertical"   : pix_image_flipVertical,
@@ -206,7 +199,6 @@ proc Pix_Init(interp: Tcl.PInterp): cint {.exportc, dynlib.} =
     "pix::img::resize"         : pix_image_resize,
     "pix::img::rotate90"       : pix_image_rotate90,
     "pix::img::shadow"         : pix_image_shadow,
-    "pix::img::setPixel"       : pix_image_setPixel,
     "pix::img::setColor"       : pix_image_setColor,
     "pix::img::strokeText"     : pix_image_strokeText,
     "pix::img::subImage"       : pix_image_subImage,
@@ -217,12 +209,12 @@ proc Pix_Init(interp: Tcl.PInterp): cint {.exportc, dynlib.} =
     "pix::img::fillPath"       : pix_image_fillpath,
     "pix::img::fillText"       : pix_image_fillText,
     "pix::img::strokePath"     : pix_image_strokePath,
-    "pix::img::get"            : pix_image_get,
     "pix::img::getSize"        : pix_image_getSize,
     "pix::img::fillGradient"   : pix_image_fillGradient,
     "pix::img::destroy"        : pix_image_destroy,
-    "pix::img::writeFile"      : pix_image_writeFile,
     "pix::img::toGrayScale"    : pix_image_toGrayScale,
+    "pix::img::drawTiled"      : pix_image_drawTiled,
+    "pix::img::drawCopies"     : pix_image_drawCopies,
 
     # Paint commands
     "pix::paint::new"          : pix_paint,
@@ -230,6 +222,12 @@ proc Pix_Init(interp: Tcl.PInterp): cint {.exportc, dynlib.} =
     "pix::paint::fillGradient" : pix_paint_fillGradient,
     "pix::paint::get"          : pix_paint_get,
     # Undocumented paint commands
+    "pix::paint::rgba"         : pix_paint_rgba,
+    "pix::paint::rgb"          : pix_paint_rgb,
+    "pix::paint::hsl"          : pix_paint_hsl,
+    "pix::paint::hexHTML"      : pix_paint_hexHTML,
+    "pix::paint::name"         : pix_paint_nameColor,
+    "pix::paint::asColor"      : pix_paint_asColor,
     "pix::paint::configure"    : pix_paint_configure,
     "pix::paint::destroy"      : pix_paint_destroy,
 
@@ -272,41 +270,39 @@ proc Pix_Init(interp: Tcl.PInterp): cint {.exportc, dynlib.} =
     "pix::svg::parse"    : pix_svg_parse,
     "pix::svg::newImage" : pix_svg_newImage,
     # Undocumented svg commands
+    "pix::svg::toPath"   : pix_svg_toPath,
     "pix::svg::destroy"  : pix_svg_destroy,
 
     # Surface commands
-    "pix::drawSurface"        : pix_draw_surface,
+    "pix::drawSurface"           : pix_draw_surface,
     # Pix utils commands
-    "pix::colorHTMLtoRGBA"       : pix_colorHTMLtoRGBA,
-    "pix::pathObjToString"       : pix_pathObjToString,
-    "pix::svgStyleToPathObj"     : pix_svgStyleToPathObj,
     "pix::getKeys"               : pix_getKeys,
     "pix::toB64"                 : pix_toB64,
     "pix::fromB64"               : pix_fromB64,
     "pix::toBinary"              : pix_toBinary,
-    "pix::rotMatrix"             : pix_rotMatrix,
-    "pix::invMatrix"             : pix_invMatrix,
-    "pix::scaleMatrix"           : pix_scaleMatrix,
-    "pix::transMatrix"           : pix_transMatrix,
-    "pix::mulMatrix"             : pix_mulMatrix,
-    "pix::determinantMatrix"     : pix_determinantMatrix,
-    "pix::identityMatrix"        : pix_identityMatrix,
-    "pix::transformMatrixPoint"  : pix_transformMatrixPoint,
-    "pix::nearlyEqualMatrix"     : pix_nearlyEqualMatrix,
     "pix::degToRad"              : pix_deg2Rad,
-    "pix::color::rgba"           : pix_rgba,
-    "pix::color::rgb"            : pix_rgb,
-    "pix::color::hsl"            : pix_hsl,
-    "pix::color::hexHTML"        : pix_hexHTML,
-    "pix::color::name"           : pix_nameColor,
-    "pix::color::darken"         : pix_colorDarken,
-    "pix::color::lighten"        : pix_colorLighten,
-    "pix::color::desaturate"     : pix_colorDesaturate,
-    "pix::color::saturate"       : pix_colorSaturate,
-    "pix::color::distance"       : pix_colorDistance,
-    "pix::color::almostEqual"    : pix_colorAlmostEqual,
-    "pix::color::mix"            : pix_colorMix,
-    "pix::color::spin"           : pix_colorSpin,
+    "pix::writeFile"             : pix_writeFile,
+    "pix::fromTkPhoto"           : pix_fromTkPhoto,
+    # Pix matrix commands
+    "pix::mtx::rot"              : pix_matrix_rot,
+    "pix::mtx::inv"              : pix_matrix_inv,
+    "pix::mtx::scale"            : pix_matrix_scale,
+    "pix::mtx::trans"            : pix_matrix_trans,
+    "pix::mtx::mul"              : pix_matrix_mul,
+    "pix::mtx::determinant"      : pix_matrix_determinant,
+    "pix::mtx::identity"         : pix_matrix_identity,
+    "pix::mtx::transformPoint"   : pix_matrix_transformPoint,
+    "pix::mtx::nearlyEqual"      : pix_matrix_nearlyEqual,
+    # Pix color commands
+    "pix::color::HTMLtoRGBA"     : pix_color_HTMLtoRGBA,
+    "pix::color::darken"         : pix_color_darken,
+    "pix::color::lighten"        : pix_color_lighten,
+    "pix::color::desaturate"     : pix_color_desaturate,
+    "pix::color::saturate"       : pix_color_saturate,
+    "pix::color::distance"       : pix_color_distance,
+    "pix::color::almostEqual"    : pix_color_almostEqual,
+    "pix::color::mix"            : pix_color_mix,
+    "pix::color::spin"           : pix_color_spin,
     # Commands built on private pixie fields.
     "pix::ctx::isClipped"        : pix_ctx_isClipped,
     "pix::ctx::fillBounded"      : pix_ctx_fillBounded,

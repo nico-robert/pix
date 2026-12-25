@@ -25,7 +25,7 @@ proc pix_image(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, obj
   except PixieError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
-  let imgKey = toHexPtr(img)
+  let imgKey = img.toHexPtr()
   ptable.add(imgKey, img)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(imgKey.cstring, -1))
@@ -51,7 +51,7 @@ proc pix_image_copy(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint
   # Attempt to create a copy of the image object
   let copyimg = img.copy()
 
-  let imgKey = toHexPtr(copyimg)
+  let imgKey = copyimg.toHexPtr()
   ptable.add(imgKey, copyimg)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(imgKey.cstring, -1))
@@ -97,7 +97,7 @@ proc pix_image_draw(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint
         return Tcl.ERROR
       if count == 1:
         # Blend mode
-        let myEnum = parseEnum[BlendMode]($objv[3])
+        let myEnum = getEnum[BlendMode](objv[3])
         img1.draw(img2, blendMode = myEnum)
       else:
         # Matrix specified as a list
@@ -108,9 +108,13 @@ proc pix_image_draw(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint
       # argument.
 
       # Blend mode
-      let myEnum = parseEnum[BlendMode]($objv[4])
+      let myEnum = getEnum[BlendMode](objv[4])
 
-      img1.draw(img2, transform = objv[3].getMtx(), blendMode = myEnum)
+      img1.draw(
+        img2, 
+        transform = objv[3].getMtx(), 
+        blendMode = myEnum
+      )
   except CatchableError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
@@ -122,7 +126,7 @@ proc pix_image_drawCopies(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc
   #
   # image       - [img]
   # path        - [path] the shape, around {0 0}
-  # coordinates - A flat list {x1 y1 x2 y2 ...}
+  # coordinates - A list of {x y} pairs {{x1 y1} {x2 y2} ...}
   # fillColor   - string [color]
   # strokeColor - string [color]
   # options     - A Tcl dict, the options of [img::strokePath] (optional).
@@ -139,8 +143,10 @@ proc pix_image_drawCopies(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc
   #
   # Returns: Nothing.
   if objc notin [6, 7]:
-    Tcl.WrongNumArgs(interp, 1, objv,
-      "<img> <path> coordinates fillColor strokeColor ?{?strokeWidth value transform value ...?}?")
+    Tcl.WrongNumArgs(
+      interp, 1, objv,
+      "<img> <path> coordinates fillColor strokeColor ?{?strokeWidth value transform value ...?}?"
+    )
     return Tcl.ERROR
 
   let ptable = cast[PixTable](clientData)
@@ -155,26 +161,29 @@ proc pix_image_drawCopies(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc
 
   # Coordinates
   var
-    count: Tcl.Size
-    coords: Tcl.PPObj
-  if Tcl.ListObjGetElements(interp, objv[3], count, coords) != Tcl.OK:
+    count, len: Tcl.Size
+    coords, elements: Tcl.PPObj
+    x, y: float32
+
+  if Tcl.ListObjGetElements(interp, objv[3], count, elements) != Tcl.OK:
     return Tcl.ERROR
-  if count mod 2 != 0:
-    return pixUtils.errorMSG(interp,
-      "wrong # args: 'coordinates' should be {x1 y1 x2 y2 ...}")
+
+  if count == 0:
+    return Tcl.OK
 
   try:
     var opts = pixParses.RenderOptions()
     if objc == 7:
       pixParses.dictOptions(interp, objv[6], opts)
     let
-      matrix = opts.transform
+      matrix    = opts.transform
       hasStroke = opts.strokeWidth > 0
-      fill = newPaint(SolidPaint)
-      stroke = newPaint(SolidPaint)
-    fill.color = objv[4].getColor()
+      fill      = newPaint(SolidPaint)
+      stroke    = newPaint(SolidPaint)
+
+    fill.color = getColor(objv[4], ptable)
     if hasStroke:
-      stroke.color = objv[5].getColor()
+      stroke.color = getColor(objv[5], ptable)
 
     # A shape takes the matrix without its translation: the positions carry
     # it. Stamp box: the shape, the stroke reach (miter joins, square caps)
@@ -183,12 +192,20 @@ proc pix_image_drawCopies(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc
     shape[2, 0] = 0
     shape[2, 1] = 0
     var factor = 1.0'f32
-    if opts.lineJoin == MiterJoin: factor = max(factor, opts.miterLimit)
-    if opts.lineCap == SquareCap: factor = max(factor, sqrt(2.0'f32))
+    if opts.lineJoin == MiterJoin: 
+      factor = max(factor, opts.miterLimit)
+    if opts.lineCap == SquareCap: 
+      factor = max(factor, sqrt(2.0'f32))
     let
-      shapeScale = max(vec2(shape[0, 0], shape[0, 1]).length,
-                       vec2(shape[1, 0], shape[1, 1]).length)
-      reach = (if hasStroke: opts.strokeWidth / 2 * factor * shapeScale else: 0'f32) + 2
+      shapeScale = max(
+        vec2(shape[0, 0], shape[0, 1]).length,
+        vec2(shape[1, 0], shape[1, 1]).length
+      )
+      reach = (
+        if hasStroke: 
+          opts.strokeWidth / 2 * factor * shapeScale 
+        else: 0'f32
+      ) + 2
       b = path.computeBounds(shape)
       x0 = floor(b.x - reach).int
       y0 = floor(b.y - reach).int
@@ -200,25 +217,39 @@ proc pix_image_drawCopies(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc
     for q in 0 ..< 16:
       let
         stamp = newImage(w, h)
-        shift = vec2(float32(q mod 4) / 4 - x0.float32, float32(q div 4) / 4 - y0.float32)
+        shift = vec2(
+          float32(q mod 4) / 4 - x0.float32, 
+          float32(q div 4) / 4 - y0.float32
+        )
       stamp.fillPath(path, fill, translate(shift) * shape)
       if hasStroke:
-        stamp.strokePath(path, stroke, translate(shift) * shape, opts.strokeWidth,
-          opts.lineCap, opts.lineJoin, opts.miterLimit, opts.dashes)
+        stamp.strokePath(
+          path, stroke, translate(shift) * shape, opts.strokeWidth,
+          opts.lineCap, opts.lineJoin, opts.miterLimit, opts.dashes
+        )
       stamps[q] = stamp
 
     # Far positions are skipped before the conversion to integers.
     const farPosition = 1e7'f32
-    for i in countup(0, count - 1, 2):
-      let p = matrix * vec2(coords[i].getFloat(true), coords[i + 1].getFloat(true))
+    for i in 0 ..< count:
+      if Tcl.ListObjGetElements(interp, elements[i], len, coords) != Tcl.OK:
+        raise newException(ValueError, Tcl.GetStringResult(interp))
+      if len != 2:
+        raise newException(ValueError, 
+          "wrong # args: each point should be {x y}"
+        )
+      let p = matrix * vec2(coords[0].getFloat(true), coords[1].getFloat(true))
       if abs(p.x) > farPosition or abs(p.y) > farPosition: continue
-
       # Position in quarter pixels: the whole pixel and the stamp.
       let
         qx = int(floor(p.x * 4 + 0.5))
         qy = int(floor(p.y * 4 + 0.5))
-      img.blendAt(stamps[4 * (qy and 3) + (qx and 3)],
-        floorDiv(qx, 4) + x0, floorDiv(qy, 4) + y0, opts.blendMode)
+      img.blendAt(
+        stamps[4 * (qy and 3) + (qx and 3)],
+        floorDiv(qx, 4) + x0, 
+        floorDiv(qy, 4) + y0, 
+        opts.blendMode
+      )
   except CatchableError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
@@ -242,18 +273,11 @@ proc pix_image_fill(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint
   let img = ptable.load(interp, objv[1], pixie.Image)
   if img.isNil: return Tcl.ERROR
 
-  # Get fill value argument
-  let fillArg = $objv[2]
-
   # Handle paint object or color value
-  if ptable.has(fillArg, pixie.Paint):
-    img.fill(ptable.get(fillArg, pixie.Paint))
-  else:
-    try:
-      # Fall back to color parsing.
-      img.fill(objv[2].getColor())
-    except InvalidColor as e:
-      return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
+  try:
+    img.fill(getPaint(objv[2], ptable))
+  except InvalidColor as e:
+    return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
   return Tcl.OK
 
@@ -287,7 +311,7 @@ proc pix_image_readImage(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc:
   except CatchableError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
   
-  let imgKey = toHexPtr(img)
+  let imgKey = img.toHexPtr()
   ptable.add(imgKey, img)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(imgKey.cstring, -1))
@@ -327,9 +351,7 @@ proc pix_image_fillpath(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: 
     if img.isNil: return Tcl.ERROR
 
   # Get path and paint/color arguments
-  let
-    pathArg = $objv[2]
-    paintArg = $objv[3]
+  let pathArg = $objv[2]
 
   # Handle optional matrix
   if objc == 5:
@@ -348,11 +370,7 @@ proc pix_image_fillpath(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: 
         parsePath(pathArg)
 
     # Get paint/color object
-    let paint = 
-      if ptable.has(paintArg, pixie.Paint): 
-        ptable.get(paintArg, pixie.Paint)
-      else: 
-        SomePaint(objv[3].getColor())
+    let paint = getPaint(objv[3], ptable)
 
     # Apply fill with or without matrix
     if hasMatrix:
@@ -417,9 +435,7 @@ proc pix_image_strokePath(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc
     img = ptable.load(interp, objv[1], pixie.Image)
     if img.isNil: return Tcl.ERROR
 
-  let
-    somepath  = $objv[2]
-    somepaint = $objv[3]
+  let somepath = $objv[2]
 
   try:
     pixParses.dictOptions(interp, objv[4], opts)
@@ -429,11 +445,7 @@ proc pix_image_strokePath(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc
         ptable.get(somepath, pixie.Path)
       else: 
         parsePath(somepath)
-    let paint = 
-      if ptable.has(somepaint, pixie.Paint): 
-        ptable.get(somepaint, pixie.Paint) 
-      else:
-        SomePaint(objv[3].getColor())
+    let paint = getPaint(objv[3], ptable)
 
     img.strokePath(
       path,
@@ -476,10 +488,45 @@ proc pix_image_blur(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint
   try:
     if objc == 4:
       # If the user has provided a color, blur the image with that color.
-      let color = objv[3].getColor()
+      let color = getColor(objv[3], ptable)
       img.blur(radius, color)
     else:
       img.blur(radius)
+  except CatchableError as e:
+    return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
+
+  return Tcl.OK
+
+proc pix_image_drawTiled(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
+  # Draws a tiled version of an image.
+  #
+  # dest      - [img] destination image
+  # src       - [img] source image
+  # matrix3   - A list of 9 values
+  # blendMode - blend mode for the tile effect (optional:NormalBlend)
+  #
+  # Returns: Nothing.
+  if objc notin [4, 5]:
+    Tcl.WrongNumArgs(interp, 1, objv, "<img dest> <img src> <matrix> ?blendMode?")
+    return Tcl.ERROR
+
+  # Image
+  let ptable = cast[PixTable](clientData)
+  let dest = ptable.load(interp, objv[1], pixie.Image)
+  if dest.isNil: return Tcl.ERROR
+
+  # Source
+  let src = ptable.load(interp, objv[2], pixie.Image)
+  if src.isNil: return Tcl.ERROR
+
+  # Matrix
+  let matrix = objv[3].getMtx()
+
+  var blendMode= NormalBlend
+  try:
+    if objc == 5:
+      blendMode = getEnum[BlendMode](objv[4])
+    dest.drawTiled(src, matrix, blendMode)
   except CatchableError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
@@ -491,7 +538,7 @@ proc pix_image_shadow(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: ci
   # image   - [img]
   # options - dict (offset, spread, blur, [color])
   #
-  # Returns: Nothing.
+  # Returns: A *new* handle [img] object.
   if objc != 3:
     Tcl.WrongNumArgs(interp, 1, objv,
       "<img> {?offset value spread value ...?}"
@@ -506,10 +553,10 @@ proc pix_image_shadow(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: ci
   var shadow: pixie.Image
   # Parse the options from the Tcl dict and set the fields of 
   # the 'ShadowOptions' object.
-  var opts = pixParses.RenderShadow()
+  var opts = pixParses.RenderOptions()
 
   try:
-    pixParses.shadowOptions(interp, objv[2], opts)
+    pixParses.shadowOptions(interp, objv[2], ptable, opts)
 
     shadow = img.shadow(
       offset = opts.offset,
@@ -520,7 +567,7 @@ proc pix_image_shadow(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: ci
   except CatchableError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
-  let imgKey = toHexPtr(shadow)
+  let imgKey = shadow.toHexPtr()
   ptable.add(imgKey, shadow)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(imgKey.cstring, -1))
@@ -655,14 +702,14 @@ proc pix_image_resize(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: ci
   except PixieError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
-  let imgKey = toHexPtr(newimg)
+  let imgKey = newimg.toHexPtr()
   ptable.add(imgKey, newimg)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(imgKey.cstring, -1))
 
   return Tcl.OK
 
-proc pix_image_get(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
+proc pix_image_getSize(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
   # Gets image size.
   #
   # image - [img]
@@ -713,8 +760,8 @@ proc pix_image_getPixel(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: 
 
   return Tcl.OK
 
-proc pix_image_setPixel(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
-  # Sets a pixel at {x y} or does nothing if outside of bounds.
+proc pix_image_setColor(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
+  # Sets a color at {x y} or does nothing if outside of bounds.
   #
   # image       - [img]
   # coordinates - A list {x y}
@@ -738,7 +785,7 @@ proc pix_image_setPixel(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: 
     return Tcl.ERROR
 
   try:
-    img[x, y] = objv[3].getColor()
+    img[x, y] = getColor(objv[3], ptable)
   except InvalidColor as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
@@ -819,7 +866,7 @@ proc pix_image_diff(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint
   except PixieError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
-  let imgKey = toHexPtr(newimg)
+  let imgKey = newimg.toHexPtr()
   ptable.add(imgKey, newimg)
 
   let dictObj = Tcl.NewDictObj()
@@ -1056,7 +1103,7 @@ proc pix_image_magnifyBy2(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc
   except PixieError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
-  let imgKey = toHexPtr(newimg)
+  let imgKey = newimg.toHexPtr()
   ptable.add(imgKey, newimg)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(imgKey.cstring, -1))
@@ -1091,7 +1138,7 @@ proc pix_image_minifyBy2(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc:
   except PixieError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
-  let imgKey = toHexPtr(newimg)
+  let imgKey = newimg.toHexPtr()
   ptable.add(imgKey, newimg)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(imgKey.cstring, -1))
@@ -1185,7 +1232,7 @@ proc pix_image_subImage(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: 
   except PixieError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
-  let imgKey = toHexPtr(subimage)
+  let imgKey = subimage.toHexPtr()
   ptable.add(imgKey, subimage)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(imgKey.cstring, -1))
@@ -1236,7 +1283,7 @@ proc pix_image_superImage(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc
   except PixieError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
-  let imgKey = toHexPtr(subimage)
+  let imgKey = subimage.toHexPtr()
   ptable.add(imgKey, subimage)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(imgKey.cstring, -1))
@@ -1407,41 +1454,6 @@ proc pix_image_toGrayScale(clientData: Tcl.TClientData, interp: Tcl.PInterp, obj
       px = rgba(g, g, g, c.a).rgbx()
 
   return Tcl.OK
-
-proc pix_image_writeFile(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
-  # Save image file.
-  #
-  # image    - [img]
-  # filePath - string (\*.png|\*.bmp|\*.qoi|\*.ppm)
-  #
-  # Returns: Nothing.
-  if objc != 3:
-    Tcl.WrongNumArgs(interp, 1, objv, "<img> filePath")
-    return Tcl.ERROR
-
-  # Image
-  let ptable = cast[PixTable](clientData)
-  let img = ptable.load(interp, objv[1], pixie.Image)
-  if img.isNil: return Tcl.ERROR
-
-  try:
-    # Call the writeFile method of the image to save the image to the
-    # file specified by filePath.
-    img.writeFile($objv[2])
-  except PixieError as e:
-    return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
-
-  return Tcl.OK
-
-proc pix_image_getSize(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
-  # See [img::get] procedure.
-
-  return pix_image_get(clientData, interp, objc, objv)
-
-proc pix_image_setColor(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
-  # See [img::setPixel] procedure.
-
-  return pix_image_setPixel(clientData, interp, objc, objv)
 
 proc pix_image_destroy(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
   # Destroy the [img] or all images if special word `all` is specified.

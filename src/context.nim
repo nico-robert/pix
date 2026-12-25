@@ -41,23 +41,16 @@ proc pix_context(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, o
     if getListInt(interp, objv[1], width, height, 
       "wrong # args: 'size' should be {width height}") != Tcl.OK:
       return Tcl.ERROR
-    
-    # Color or paint 
-    let arg2 = $objv[2]
 
     try:
       img = newImage(width, height)
-      # Color gets.
-      if ptable.has(arg2, pixie.Paint):
-        img.fill(ptable.get(arg2, pixie.Paint))
-      else:
-        img.fill(objv[2].getColor())
+      img.fill(getPaint(objv[2], ptable)) # Paint color
     except CatchableError as e:
       return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
   let
     ctx = newContext(img)
-    ctxKey = toHexPtr(ctx)
+    ctxKey = ctx.toHexPtr()
     imgKey = toHexPtr(ctx.image)
 
   # Adds img + ctx.
@@ -86,14 +79,8 @@ proc pix_ctx_strokeStyle(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc:
   let ctx = ptable.load(interp, objv[1], pixie.Context)
   if ctx.isNil: return Tcl.ERROR
 
-  # Paint or string [color].
-  let arg2 = $objv[2]
-
   ctx.strokeStyle = try:
-    if ptable.has(arg2, pixie.Paint):
-      ptable.get(arg2, pixie.Paint) # Paint
-    else:
-      objv[2].getColor() # Color
+    getPaint(objv[2], ptable) # Paint color
   except InvalidColor as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
@@ -143,7 +130,7 @@ proc pix_ctx_textBaseline(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc
   if ctx.isNil: return Tcl.ERROR
 
   ctx.textBaseline = try:
-    parseEnum[BaselineAlignment]($objv[2])
+    getEnum[BaselineAlignment](objv[2])
   except ValueError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
@@ -314,8 +301,10 @@ proc pix_ctx_arc(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, o
   # context     - [ctx]
   # coordinates - A list {x y}
   # radius      - Double value
-  # angleStart  - Double value (radian)
-  # angleEnd    - Double value (radian)
+  # angleStart  - Double value (radians), or a number 
+  #               followed by a unit: `deg` or `rad`
+  # angleEnd    - Double value (radians), or a number 
+  #               followed by a unit: `deg` or `rad`
   # ccw         - Boolean value (optional:false)
   #
   # Returns: Nothing.
@@ -341,8 +330,8 @@ proc pix_ctx_arc(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, o
 
   let 
     r  = objv[3].getFloat()
-    a0 = objv[4].getFloat()
-    a1 = objv[5].getFloat()
+    a0 = objv[4].getAngle()
+    a1 = objv[5].getAngle()
 
   if objc == 7:
     ccw = objv[6].getBool()
@@ -489,13 +478,13 @@ proc pix_ctx_clip(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, 
         ctx.clip(path)
       else:
         # Enum
-        let myEnum = parseEnum[WindingRule](arg2)
+        let myEnum = getEnum[WindingRule](objv[2])
         ctx.clip(myEnum)
     elif objc == 4:
       # Path + Enum
       let
         path = ptable.get($objv[2], pixie.Path)
-        myEnum = parseEnum[WindingRule]($objv[3])
+        myEnum = getEnum[WindingRule](objv[3])
       ctx.clip(path, myEnum)
     else:
       ctx.clip()
@@ -811,7 +800,8 @@ proc pix_ctx_rotate(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint
   # Applies a rotation to the transformation matrix.
   #
   # context - [ctx]
-  # angle   - double (radians)
+  # angle   - Double value (radians), or a number 
+  #           followed by a unit: `deg` or `rad`
   #
   # The rotation is centered at the origin (0,0) and moves 
   # counter-clockwise.
@@ -827,7 +817,7 @@ proc pix_ctx_rotate(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint
   if ctx.isNil: return Tcl.ERROR
 
   # Angle
-  ctx.rotate(objv[2].getFloat())
+  ctx.rotate(objv[2].getAngle())
 
   return Tcl.OK
 
@@ -875,7 +865,7 @@ proc pix_ctx_lineJoin(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: ci
   # context  - [ctx]
   # lineJoin - Enum value
   #
-  # The parseEnum function will raise an exception if the string is not a valid
+  # The getEnum function will raise an exception if the string is not a valid
   # enum value.
   #
   # Returns: Nothing.
@@ -890,7 +880,7 @@ proc pix_ctx_lineJoin(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: ci
 
   try:
     # Enum
-    ctx.lineJoin = parseEnum[LineJoin]($objv[2])
+    ctx.lineJoin = getEnum[LineJoin](objv[2])
   except ValueError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
@@ -914,7 +904,7 @@ proc pix_ctx_lineCap(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cin
 
   try:
     # Enum
-    ctx.lineCap = parseEnum[LineCap]($objv[2])
+    ctx.lineCap = getEnum[LineCap](objv[2])
   except ValueError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
   
@@ -952,14 +942,15 @@ proc pix_ctx_fill(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, 
         ctx.fill(ptable.get(arg2, pixie.Path))
       else:
         # Enum only
-        ctx.fill(parseEnum[WindingRule](arg2))
+        ctx.fill(getEnum[WindingRule](objv[2]))
     elif objc == 4:
       # Path + Enum
-      let path = ptable.load(interp, objv[2], pixie.Path)
-      if path.isNil: return Tcl.ERROR
-      ctx.fill(path, parseEnum[WindingRule]($objv[3]))
+      let 
+        path = ptable.get($objv[2], pixie.Path)
+        myEnum = getEnum[WindingRule](objv[3])
+      ctx.fill(path, myEnum)
     else:
-      # No path
+      # No path or enum or both.
       ctx.fill()
   except CatchableError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
@@ -1264,14 +1255,8 @@ proc pix_ctx_fillStyle(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: c
   let ctx = ptable.load(interp, objv[1], pixie.Context)
   if ctx.isNil: return Tcl.ERROR
 
-  # Paint or string [color].
-  let arg2 = $objv[2]
-
   ctx.fillStyle = try:
-    if ptable.has(arg2, pixie.Paint):
-      ptable.get(arg2, pixie.Paint) # Paint
-    else:
-      objv[2].getColor() # Color
+    getPaint(objv[2], ptable) # Paint color
   except InvalidColor as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
@@ -1298,7 +1283,7 @@ proc pix_ctx_globalAlpha(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc:
   # Alpha
   let alpha = objv[2].getFloat()
 
-  if alpha notin (0'f32..100'f32):
+  if alpha notin (0'f32..1'f32):
     return pixUtils.errorMSG(interp,
       "pix(error): The global alpha context should be in the range 0 to 1."
     )
@@ -1369,13 +1354,12 @@ proc pix_ctx_isPointInStroke(clientData: Tcl.TClientData, interp: Tcl.PInterp, o
   let inside = try:
     if objc == 4:
       # Path
-      let path = ptable.load(interp, objv[3], pixie.Path)
-      if path.isNil: return Tcl.ERROR
+      let path = ptable.get($objv[3], pixie.Path)
       ctx.isPointInStroke(path, x, y)
     else:
       # No Path
       ctx.isPointInStroke(x, y)
-  except PixieError as e:
+  except CatchableError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
   Tcl.SetObjResult(interp, Tcl.NewIntObj(inside.cint))
@@ -1422,11 +1406,10 @@ proc pix_ctx_isPointInPath(clientData: Tcl.TClientData, interp: Tcl.PInterp, obj
         if ptable.has(arg3, pixie.Path):
           path = ptable.get(arg3, pixie.Path)
         else:
-          windingRule = parseEnum[WindingRule](arg3)
+          windingRule = getEnum[WindingRule](objv[3])
       of 5:
-        path = ptable.load(interp, objv[3], pixie.Path)
-        if path.isNil: return Tcl.ERROR
-        windingRule = parseEnum[WindingRule]($objv[4])
+        path = ptable.get($objv[3], pixie.Path)
+        windingRule = getEnum[WindingRule](objv[4])
       else:
         discard
 
@@ -1502,12 +1485,10 @@ proc pix_ctx_stroke(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint
   try:
     if objc == 3:
       # Path
-      let path = ptable.load(interp, objv[2], pixie.Path)
-      if path.isNil: return Tcl.ERROR
-      ctx.stroke(path)
+      ctx.stroke(ptable.get($objv[2], pixie.Path))
     else:
       ctx.stroke()
-  except PixieError as e:
+  except CatchableError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
   return Tcl.OK
@@ -1536,41 +1517,6 @@ proc pix_ctx_scale(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint,
     return Tcl.ERROR
 
   ctx.scale(x, y)
-
-  return Tcl.OK
-
-proc pix_ctx_writeFile(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
-  # Save context to image file.
-  #
-  # context  - [ctx]
-  # filePath - string (\*.png|\*.bmp|\*.qoi|\*.ppm)
-  #
-  # The context is rendered into an image which is then saved to the
-  # file specified by $filePath.<br>
-  # Therefore, it's generally safer to specify the format separately
-  # from the file name, like so:
-  #```
-  # pix::ctx::writeFile $ctx 'image.png'
-  #```
-  #
-  # This ensures that the image is saved in the correct format regardless
-  # of the current format of the context.
-  #
-  # Returns: Nothing.
-  if objc != 3:
-    Tcl.WrongNumArgs(interp, 1, objv, "<ctx> filePath")
-    return Tcl.ERROR
-
-  # Context
-  let ptable = cast[PixTable](clientData)
-  let ctx = ptable.load(interp, objv[1], pixie.Context)
-  if ctx.isNil: return Tcl.ERROR
-
-  try:
-    # File
-    ctx.image.writeFile($objv[2])
-  except PixieError as e:
-    return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
   return Tcl.OK
 
@@ -2012,13 +1958,13 @@ proc pix_ctx_textAlign(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: c
 
   try:
     # Enum
-    ctx.textAlign = parseEnum[HorizontalAlignment]($objv[2])
+    ctx.textAlign = getEnum[HorizontalAlignment](objv[2])
   except ValueError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
   return Tcl.OK
 
-proc pix_ctx_get(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
+proc pix_ctx_getInfoStruct(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
   # Retrieves detailed information about the current context and returns it as a Tcl dictionary.
   #
   # context - [ctx]
@@ -2048,7 +1994,7 @@ proc pix_ctx_get(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, o
   # * **textAlign**    : An enum value that specifies the horizontal alignment of text within the context.
   # * **textBaseline** : An enum value that specifies the vertical alignment of text within the context.
   # * **fillStyle**    : The [paint] object handle given to [ctx::fillStyle], the color
-  #                    (rgba string) when a color was given, or an empty string.
+  #                    (hexAlpha string) when a color was given, or an empty string.
   # * **strokeStyle**  : The same for [ctx::strokeStyle].
   #
   # Returns: 
@@ -2221,35 +2167,10 @@ proc pix_ctx_getLineDash(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc:
 
   return Tcl.OK
 
-proc pix_ctx_fillPath(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
-  # See [img::fillPath] procedure.
-  # Deprecated: use [ctx::fill] instead which also honors clip and layers.
-  if objc notin [4, 5]:
-    Tcl.WrongNumArgs(interp, 1, objv,
-      "<ctx> <path>|stringPath 'color|<paint>' ?matrix?"
-    )
-    return Tcl.ERROR
-
-  return pix_image_fillpath(clientData, interp, objc, objv)
-
-proc pix_ctx_strokePath(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
-  # See [img::strokePath] procedure.
-  # Deprecated: use [ctx::stroke] instead which also honors clip and layers.
-  if objc != 5:
-    Tcl.WrongNumArgs(interp, 1, objv,
-      "<ctx> <path>|stringPath 'color|<paint>' {key value ?key1 value1 ...?}"
-    )
-    return Tcl.ERROR
-
-  return pix_image_strokePath(clientData, interp, objc, objv)
-
-proc pix_ctx_getInfoStruct(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
-  # See [ctx::get] procedure.
-
-  return pix_ctx_get(clientData, interp, objc, objv)
-
 proc pix_ctx_destroy(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
   # Destroy the [ctx] or all contexts if special word `all` is specified.
+  # Pixie use an internal image for each context, this image is automatically freed
+  # when the context is destroyed (v1+).
   #
   # value - [ctx] or string value.
   #
@@ -2262,9 +2183,20 @@ proc pix_ctx_destroy(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cin
   let key = $objv[1]
 
   # Context
+  # Also deletes the image from the table associated with the context.
+  # No error, if key does not exist.
   if key == "all":
+    for _, ctx in ptable.ctxTable:
+      let imgKey = toHexPtr(ctx.image)
+      ptable.delKey(imgKey, pixie.Image)
+
     ptable.clear(pixie.Context)
   else:
+    if ptable.has(key, pixie.Context):
+      let ctx = ptable.get(key, pixie.Context)
+      let imgKey = toHexPtr(ctx.image)
+      ptable.delKey(imgKey, pixie.Image)
+
     ptable.delKey(key, pixie.Context)
 
   return Tcl.OK

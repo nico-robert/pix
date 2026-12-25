@@ -45,7 +45,7 @@ pix::ctx::fillStyle $ctx "rgba(255, 0, 0, 0.5)" ; # red color with alpha 50%
 pix::ctx::fillRect $ctx {50 50} {100 100}
 
 # Save context in a image file (*.png|*.bmp|*.qoi|*.ppm)
-pix::ctx::writeFile $ctx rectangle.png
+pix::writeFile $ctx rectangle.png
 
 # Or display in label by example :
 set p [image create photo]

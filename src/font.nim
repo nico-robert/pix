@@ -22,7 +22,7 @@ proc pix_font_readFont(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: c
   except PixieError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
-  let fontKey = toHexPtr(font)
+  let fontKey = font.toHexPtr()
   ptable.add(fontKey, font)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(fontKey.cstring, -1))
@@ -67,9 +67,17 @@ proc pix_font_color(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint
   if font.isNil: return Tcl.ERROR
 
   try:
-    # Color gets.
-    font.paint.color = objv[2].getColor()
-  except InvalidColor as e:
+    # Color string only (a gradient or image paint is rejected).
+    let paint = getPaint(objv[2], ptable)
+    if paint.kind != SolidPaint:
+      raise newException(InvalidColor, "Not a solid color: " & $objv[2])
+
+    # Replaces only the first paint.
+    if font.paints.len == 0:
+      font.paints.add(paint)
+    else:
+      font.paints[0] = paint
+  except CatchableError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
   return Tcl.OK
@@ -92,7 +100,7 @@ proc pix_font_newFont(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: ci
   # Create a new pixie.Font from the given TypeFace object.
   let font = newFont(tface)
 
-  let fontKey = toHexPtr(font)
+  let fontKey = font.toHexPtr()
   ptable.add(fontKey, font)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(fontKey.cstring, -1))
@@ -118,7 +126,7 @@ proc pix_font_newSpan(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: ci
   # Create a new span object.
   let span = newSpan($objv[2], font)
 
-  let spanKey = toHexPtr(span)
+  let spanKey = span.toHexPtr()
   ptable.add(spanKey, span)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(spanKey.cstring, -1))
@@ -151,7 +159,7 @@ proc pix_font_paint(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint
   else:
     # No Paint object gets the font paint.
     let paint = font.paint
-    let paintKey = toHexPtr(paint)
+    let paintKey = paint.toHexPtr()
     ptable.add(paintKey, paint)
 
     Tcl.SetObjResult(interp, Tcl.NewStringObj(paintKey.cstring, -1))
@@ -178,7 +186,7 @@ proc pix_font_readTypeface(clientData: Tcl.TClientData, interp: Tcl.PInterp, obj
   except PixieError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
-  let tFKey = toHexPtr(typeface)
+  let tFKey = typeface.toHexPtr()
   ptable.add(tFKey, typeface)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(tFKey.cstring, -1))
@@ -201,7 +209,7 @@ proc pix_font_readTypefaces(clientData: Tcl.TClientData, interp: Tcl.PInterp, ob
   try:
     # Typeface
     for _, typeface in readTypefaces($objv[1]):
-      let tFKey = toHexPtr(typeface)
+      let tFKey = typeface.toHexPtr()
       ptable.add(tFKey, typeface)
       discard Tcl.ListObjAppendElement(interp, newListobj, Tcl.NewStringObj(tFKey.cstring, -1))
   except PixieError as e:
@@ -288,7 +296,7 @@ proc pix_font_copy(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint,
   if font.isNil: return Tcl.ERROR
 
   let newfont = font.copy()
-  let fontKey = toHexPtr(newfont)
+  let fontKey = newfont.toHexPtr()
   ptable.add(fontKey, newfont)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(fontKey.cstring, -1))
@@ -405,7 +413,7 @@ proc pix_font_fallbackTypeface(clientData: Tcl.TClientData, interp: Tcl.PInterp,
         "pix(error): The '<TypeFace>' return object is 'null'."
       )
 
-    let tFKey = toHexPtr(newtface)
+    let tFKey = newtface.toHexPtr()
     ptable.add(tFKey, newtface)
 
     Tcl.SetObjResult(interp, Tcl.NewStringObj(tFKey.cstring, -1))
@@ -481,7 +489,7 @@ proc pix_font_getGlyphPath(clientData: Tcl.TClientData, interp: Tcl.PInterp, obj
       "pix(error): The '<path>' return object is 'null'."
     )
 
-  let pathKey = toHexPtr(path)
+  let pathKey = path.toHexPtr()
   ptable.add(pathKey, path)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(pathKey.cstring, -1))
@@ -721,7 +729,7 @@ proc pix_font_parseOtf(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: c
   except PixieError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
-  let tFKey = toHexPtr(typeface)
+  let tFKey = typeface.toHexPtr()
   ptable.add(tFKey, typeface)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(tFKey.cstring, -1))
@@ -749,7 +757,7 @@ proc pix_font_parseSvgFont(clientData: Tcl.TClientData, interp: Tcl.PInterp, obj
   except PixieError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
-  let tFKey = toHexPtr(typeface)
+  let tFKey = typeface.toHexPtr()
   ptable.add(tFKey, typeface)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(tFKey.cstring, -1))
@@ -785,7 +793,7 @@ proc pix_font_parseTtf(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: c
   except PixieError as e:
     return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
 
-  let tFKey = toHexPtr(typeface)
+  let tFKey = typeface.toHexPtr()
   ptable.add(tFKey, typeface)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(tFKey.cstring, -1))
@@ -902,7 +910,7 @@ proc pix_font_typeset(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: ci
   else:
     arr = if hasFont: typeset(font, text) else: typeset(spans)
 
-  let arrKey = toHexPtr(arr)
+  let arrKey = arr.toHexPtr()
   ptable.add(arrKey, arr)
 
   Tcl.SetObjResult(interp, Tcl.NewStringObj(arrKey.cstring, -1))
@@ -921,9 +929,13 @@ proc pix_font_configure(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: 
   # **strikethrough**        : Boolean.
   # **size**                 : Double (pixels).
   # **lineHeight**           : Double (pixels).
-  # **color**                : Color string.
-  # **paint**                : [paint] object.
+  # **color**                : Color string (solid color only).
+  # **paint**                : [paint] object or color string.
+  # **paints**               : List of [paint] objects.
   # #EndTable
+  #
+  # Note: 'color' and 'paint' replace the whole paints list, so the
+  # order of the keys matters (the last one wins).
   #
   # Returns: Nothing.
   if objc != 3:
@@ -948,8 +960,8 @@ proc pix_font_configure(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: 
     )
 
   for i in countup(0, count - 1, 2):
-    let 
-      mkey = $elements[i]
+    let
+      mkey = Tcl.GetString(elements[i])
       value = elements[i+1]
     case mkey:
       of "noKerningAdjustments":
@@ -963,14 +975,22 @@ proc pix_font_configure(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: 
       of "lineHeight":
         font.lineHeight = value.getFloat()
       of "paint":
-        font.paint = try:
-          SomePaint(value.getColor())
-        except InvalidColor as e:
+        # Paint handle.
+        try:
+          font.paint = getPaint(value, ptable)
+        except CatchableError as e:
           return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
       of "color":
-        font.paint.color = try:
-          value.getColor()
-        except InvalidColor as e:
+        # Color string only (a gradient or image paint is rejected).
+        try:
+          let paint = getPaint(value, ptable)
+          if paint.kind != SolidPaint:
+            raise newException(InvalidColor, "Not a solid color: " & $value)
+          if font.paints.len == 0:
+            font.paints.add(paint)
+          else:
+            font.paints[0] = paint
+        except CatchableError as e:
           return pixUtils.errorMSG(interp, "pix(error): " & e.msg)
       of "paints":
         if Tcl.ListObjGetElements(interp, value, countP, elementsP) != Tcl.OK:
@@ -984,8 +1004,8 @@ proc pix_font_configure(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: 
 
           font.paints = paints
       else:
-        return pixUtils.errorMSG(interp, 
-          "wrong # args: Key '" & mkey & "' not supported."
+        return pixUtils.errorMSG(interp,
+          "wrong # args: Key '" & $mkey & "' not supported."
         )
 
   return Tcl.OK

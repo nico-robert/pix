@@ -7,9 +7,9 @@ if {[catch {package present pix}]} {package require pix}
 source [file join [file dirname [info script]] data_b64.test]
 
 # Test 0
-set testPath [pix::svgStyleToPathObj "m 1 2 3 4 5 6"]
-if {[pix::pathObjToString $testPath] ne "m1 2 l3 4 l5 6"} {
-    error "parse pix::pathObjToString"
+set testPath [pix::svg::toPath "m 1 2 3 4 5 6"]
+if {[pix::path::toString $testPath] ne "m1 2 l3 4 l5 6"} {
+    error "parse pix::path::toString"
 }
 
 # Test 1
@@ -103,10 +103,10 @@ if {![isEqual $image $data_path_test7]} {
 set image [pix::img::new {200 200}]
 pix::img::fill $image "rgba(255,255,255,1)"
 
-set path [pix::svgStyleToPathObj "M1 0.5C1 0.776142 0.776142 1 0.5 1C0.223858 1 0 0.776142 0 0.5C0 0.223858 0.223858 0 0.5 0C0.776142 0 1 0.223858 1 0.5Z"]
+set path [pix::svg::toPath "M1 0.5C1 0.776142 0.776142 1 0.5 1C0.223858 1 0 0.776142 0 0.5C0 0.223858 0.223858 0 0.5 0C0.776142 0 1 0.223858 1 0.5Z"]
 
-pix::img::fillPath   $image [pix::pathObjToString $path] "rgba(255,0,0,1)" {200 0 0 0 200 0 0 0 1}
-pix::img::strokePath $image [pix::pathObjToString $path] "rgba(0,255,0,1)" {transform {200 0 0 0 200 0 0 0 1} strokeWidth 0.01}
+pix::img::fillPath   $image [pix::path::toString $path] "rgba(255,0,0,1)" {200 0 0 0 200 0 0 0 1}
+pix::img::strokePath $image [pix::path::toString $path] "rgba(0,255,0,1)" {transform {200 0 0 0 200 0 0 0 1} strokeWidth 0.01}
 
 if {![isEqual $image $data_path_test8]} {
     error "data test 8 doesn't match with 'data_path_test8'"
@@ -227,6 +227,64 @@ pix::img::fillPath $image $path $paint
 
 if {![isEqual $image $data_path_test15]} {
     error "data test 15 doesn't match with 'data_path_test15'"
+}
+
+# Test 16
+set path [pix::svg::toPath "M 0 0 H 100 V 100 M 500 500 L 530 540"]
+if {abs([pix::path::len $path] - 250) > 1e-3} {
+    error "pix::path::len should be 250 for lines and sub-paths."
+}
+
+set path [pix::path::new]
+pix::path::circle $path {50 50} 100
+if {abs([pix::path::len $path] - 628.3185) > 0.2} {
+    error "pix::path::len should be close to 628.32 for a circle."
+}
+if {abs([pix::path::len $path [pix::mtx::scale {3 3}]] - 1884.9556) > 0.6} {
+    error "pix::path::len should be close to 1884.96 for a scaled circle."
+}
+
+# Test 17
+set path  [pix::svg::toPath "M 0 0 H 100 V 100"]
+set halfPi [expr {acos(0)}]
+
+foreach {distance x y angle} [list \
+    -10   0   0  0       \
+     50  50   0  0       \
+    150 100  50  $halfPi \
+    999 100 100  $halfPi \
+] {
+    set p [pix::path::pointAt $path $distance]
+    if {
+        abs([dict get $p x] - $x) > 1e-3 ||
+        abs([dict get $p y] - $y) > 1e-3 ||
+        abs([dict get $p angle] - $angle) > 1e-3
+    } {
+        error "pix::path::pointAt at $distance should be {$x $y $angle}, got {$p}"
+    }
+}
+
+if {![catch {pix::path::pointAt [pix::path::new] 10}]} {
+    error "pix::path::pointAt should fail on an empty path."
+}
+
+# Test 18
+set path [pix::svg::toPath "M 0 0 H 100 V 100 M 500 500 H 600"]
+
+foreach {start end expected} {
+    50  150 "M50 0 L100 0 L100 50"
+    -10 999 "M0 0 L100 0 L100 100 M500 500 L600 500"
+    150 250 "M100 50 L100 100 M500 500 L550 500"
+} {
+    set part [pix::path::trim $path $start $end]
+    set ref  [pix::svg::toPath $expected]
+    if {[pix::path::toString $part] ne [pix::path::toString $ref]} {
+        error "pix::path::trim $start $end : expected {$expected}, got {[pix::path::toString $part]}"
+    }
+}
+
+if {[pix::path::len [pix::path::trim $path 80 20]] != 0} {
+    error "pix::path::trim should return an empty path when start >= end."
 }
 
 exit 0
