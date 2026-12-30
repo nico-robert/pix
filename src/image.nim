@@ -1480,11 +1480,57 @@ proc pix_image_setPixels(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc:
   let expected = img.data.len * sizeof(ColorRGBX)
   if int(length) != expected:
     return pixUtils.errorMSG(interp,
-      "pix(error): 'data' should be " & $expected & " bytes, got " & $int(length) & "."
+      "pix(error): 'data' should be " & $expected & 
+      " bytes, got " & $int(length) & "."
     )
 
   if expected > 0:
     copyMem(img.data[0].addr, bytes, expected)
+
+  return Tcl.OK
+
+proc pix_image_setColors(clientData: Tcl.TClientData, interp: Tcl.PInterp, objc: cint, objv: Tcl.PPObj): cint {.cdecl.} =
+  # Replaces all the colors of an image with the content of a binary buffer.
+  #
+  # image - [img]
+  # data  - A byte array of width * height * 4 bytes, rows from top to bottom,
+  #         each color as R G B A with straight (non premultiplied) alpha.
+  #         A Tcl list is not accepted: convert a flat list {r g b a r g b a ...}
+  #         with [binary format c* $list], and flatten a nested list
+  #         {{r g b a} ...} first with [concat {*}$list].
+  #         Values outside 0-255 are truncated by [binary format].
+  #
+  # Returns: Nothing.
+  if objc != 3:
+    Tcl.WrongNumArgs(interp, 1, objv, "<img> data")
+    return Tcl.ERROR
+
+  # Image
+  let ptable = cast[PixTable](clientData)
+  let img = ptable.load(interp, objv[1], pixie.Image)
+  if img.isNil: return Tcl.ERROR
+
+  # Buffer
+  var length: Tcl.Size
+  let bytes = Tcl.GetBytesFromObj(interp, objv[2], length)
+  if bytes.isNil: return Tcl.ERROR
+
+  let expected = img.data.len * 4
+  if int(length) != expected:
+    return pixUtils.errorMSG(interp,
+      "pix(error): 'data' should be " & $expected & 
+      " bytes, got " & $int(length) & "."
+    )
+
+  let src = cast[ptr UncheckedArray[uint8]](bytes)
+  for i in 0 ..< img.data.len:
+    let p = i * 4
+    let a = src[p+3]
+    img.data[i] =
+      if a == 255: 
+        rgbx(src[p], src[p+1], src[p+2], 255)
+      else: 
+        rgba(src[p], src[p+1], src[p+2], a).rgbx()
 
   return Tcl.OK
 

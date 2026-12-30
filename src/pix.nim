@@ -200,7 +200,6 @@ proc Pix_Init(interp: Tcl.PInterp): cint {.exportc, dynlib.} =
     "pix::img::rotate90"       : pix_image_rotate90,
     "pix::img::shadow"         : pix_image_shadow,
     "pix::img::setColor"       : pix_image_setColor,
-    "pix::img::setPixels"      : pix_image_setPixels,
     "pix::img::strokeText"     : pix_image_strokeText,
     "pix::img::subImage"       : pix_image_subImage,
     "pix::img::superImage"     : pix_image_superImage,
@@ -216,6 +215,8 @@ proc Pix_Init(interp: Tcl.PInterp): cint {.exportc, dynlib.} =
     "pix::img::toGrayScale"    : pix_image_toGrayScale,
     "pix::img::drawTiled"      : pix_image_drawTiled,
     "pix::img::drawCopies"     : pix_image_drawCopies,
+    "pix::img::setPixels"      : pix_image_setPixels,
+    "pix::img::setColors"      : pix_image_setColors,
 
     # Paint commands
     "pix::paint::new"          : pix_paint,
