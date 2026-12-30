@@ -25,6 +25,9 @@ proc GetIntFromObj*(interp: Tcl.PInterp, objPtr: Tcl.PObj, intPtr: var cint): ci
 proc GetString*(objPtr: Tcl.PObj): cstring
   {.cdecl, importc: "Tcl_GetString", header: "tcl.h".}
 
+proc GetStringFromObj*(objPtr: Tcl.PObj, lengthPtr: var Tcl.Size): cstring
+  {.cdecl, importc: "Tcl_GetStringFromObj", header: "tcl.h".}
+
 proc ListObjAppendElement*(interp: Tcl.PInterp, listPtr: Tcl.PObj, objPtr: Tcl.PObj): cint
   {.cdecl, importc: "Tcl_ListObjAppendElement", header: "tcl.h".}
 
@@ -144,22 +147,15 @@ proc GetBytesFromObj*(interp: Tcl.PInterp, obj: Tcl.PObj, length: var Tcl.Size):
   else:
     return cast[cstring](tclGetByteArrayFromObj(obj, length))
 
-proc GetStringResult*(interp: Tcl.PInterp): cstring {.cdecl.} =
-  return GetString(GetObjResult(interp))
-
 proc `$`*(obj: Tcl.PObj): string =
-  let s = GetString(obj)
-  if s.isNil:
+  if obj.isNil:
     return ""
-  return $s
+  return $GetString(obj)
 
-proc `$`*(interp: Tcl.PInterp): string =
-  if interp.isNil:
+proc GetStringResult*(interp: Tcl.PInterp): string =
+  if interp.isNil: 
     return ""
-  let s = GetStringResult(interp)
-  if s.isNil:
-    return ""
-  return $s
+  return $GetObjResult(interp)
 
 proc InitStubs*(interp: Tcl.PInterp, version: cstring, exact: cint): cstring
   {.cdecl, importc: "Tcl_InitStubs", header: "tcl.h".}

@@ -194,11 +194,11 @@ task pix, "Generate pix Tcl library.":
 
       when defined(windows):
         if vtcl == "9":
-          let cmd = "cmd /c \"echo puts [::tcl::build-info gcc] | tclsh90\""
+          let cmd = "cmd /c \"echo puts [::tcl::build-info compiler] | tclsh90\""
           let (output, exitCode) = gorgeEx(cmd)
           if exitCode == 0:
-            let gcc = output.strip()
-            if gcc == "0":
+            let buildInfo = output.strip()
+            if buildInfo.startsWith("msvc"):
               flags = flags & " -d:useVCC"
               echo "pix(info): Using Visual C++ compiler for Windows with Tcl/Tk v" & vtcl
 

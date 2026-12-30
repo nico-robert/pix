@@ -28,10 +28,10 @@ type
     RESVG_TEXT_RENDERING_GEOMETRIC_PRECISION
 
 type
-  options* = object
+  options* {.importc: "resvg_options", header: "resvg.h", incompleteStruct.} = object
   optionsPtr* = ptr options
 
-  render_tree* = object
+  render_tree* {.importc: "resvg_render_tree", header: "resvg.h", incompleteStruct.} = object
   render_treePtr* = ptr render_tree
 
 type

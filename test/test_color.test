@@ -3,37 +3,51 @@ lappend auto_path [file dirname [file dirname [file dirname [info script]]]]
 # source all.tcl
 if {[catch {package present pix}]} {package require pix}
 
-set color1 [pix::color::rgba 0 0 0 0.85]
-
-if {$color1 ne "000000D8"} {
-    error "color1 doesn't match with '000000D8'"
-}
-
-set color2 [pix::color::name "white"]
-if {$color2 ne "FFFFFFFF"} {
-    error "color2 doesn't match with 'FFFFFFFF'"
-}
-
+# test 1
 if {![pix::color::almostEqual "red" "red"]} {
     error "Color red should be equal to red"
 }
 
-set color3 [pix::color::mix "red" "white"]
+# test 2
+set color1 [pix::color::mix "red" "white"]
 
-if {$color3 ne "FF7F7FFF"} {
-    error "color3 doesn't match with 'FF7F7FFF'"
+if {$color1 ne "FF7F7FFF"} {
+    error "color2 doesn't match with 'FF7F7FFF'"
 }
 
-set color4 [pix::color::hexHTML "#BADA55"]
+# test 3
+set color2 [pix::color::distance "red" "blue"]
 
-if {![string match "BADA55FF" $color4]} {
-    error "color4 doesn't match with 'BADA55FF'"
+if {$color2 < 52} {
+    error "Distance color2 should be greater than 52."
 }
 
-set color5 [pix::color::distance "red" "blue"]
+# test 4
+set color3 [pix::color::darken "red" 0.5]
 
-if {$color5 < 52} {
-    error "Distance color5 should be greater than 52."
+if {$color3 ne "000000FF"} {
+    error "color3 doesn't match with '000000FF'"
+}
+
+# test 5
+set color4 [pix::color::lighten "red" 0.5]
+
+if {$color4 ne "FFFFFFFF"} {
+    error "color4 doesn't match with 'FFFFFFFF'"
+}
+
+# test 6
+set color5 [pix::color::desaturate "red" 0.5]
+
+if {$color5 ne "BF3F3FFF"} {
+    error "color5 doesn't match with 'BF3F3FFF'"
+}
+
+# test 7
+set color6 [pix::color::spin "red" 45]
+
+if {$color6 ne "FFBF00FF"} {
+    error "color6 doesn't match with 'FFBF00FF'"
 }
 
 exit 0

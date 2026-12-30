@@ -8,7 +8,7 @@ source [file join [file dirname [info script]] data_b64.test]
 
 # Test 1
 set image [pix::img::new {10 10}]
-pix::img::setPixel $image {0 0} "rgba(255, 255, 255, 255)"
+pix::img::setColor $image {0 0} "rgba(255, 255, 255, 255)"
 set data [pix::img::getPixel $image {0 0}]
 
 if {$data ne "r 255 g 255 b 255 a 255"} {
@@ -87,7 +87,7 @@ if {$data ne "r 44 g 33 b 23 a 55"} {
 # Test 9
 set ctx [pix::ctx::new {100 100}]
 pix::ctx::fillStyle $ctx "rgba(255, 255, 255, 255)"
-set img [dict get [pix::ctx::get $ctx] image addr]
+set img [dict get [pix::ctx::getInfoStruct $ctx] image addr]
 pix::img::fill $img "rgba(0, 0, 0, 255)"
 pix::ctx::fillRect $ctx {25 25} {50 50}
 pix::img::blur $img 20
@@ -99,7 +99,7 @@ if {![isEqual $img $data_image_test9]} {
 # Test 10
 set ctx [pix::ctx::new {100 100}]
 pix::ctx::fillStyle $ctx "rgba(255, 255, 255, 255)"
-set img [dict get [pix::ctx::get $ctx] image addr]
+set img [dict get [pix::ctx::getInfoStruct $ctx] image addr]
 pix::img::fill $img "rgba(0, 0, 0, 255)"
 pix::ctx::fillRect $ctx {25 25} {50 50}
 pix::img::blur $img 20 "rgba(0, 0, 0, 255)"
@@ -123,7 +123,7 @@ if {![pix::img::isOneColor $image]} {
 
 # Test 13
 set image [pix::img::new {100 100}]
-pix::img::setPixel $image {99 99} "rgba(255, 255, 255, 255)"
+pix::img::setColor $image {99 99} "rgba(255, 255, 255, 255)"
 if {[pix::img::isOneColor $image]} {
     error "pix::img::isOneColor test 13"
 }
@@ -181,7 +181,7 @@ set a [pix::img::new {100 100}]
 set b [pix::img::new {99 99}]
 pix::img::fill $a "rgba(255, 255, 255, 255)"
 pix::img::fill $b "rgbx(0, 0, 0, 255)"
-pix::img::draw $a $b [pix::transMatrix {0.5 0.5}]
+pix::img::draw $a $b [pix::mtx::trans {0.5 0.5}]
 
 if {![isEqual $a $data_image_test19]} {
     error "data test 19 doesn't match with 'data_image_test19'"
@@ -192,7 +192,7 @@ set a [pix::img::new {100 100}]
 set b [pix::img::new {50 50}]
 pix::img::fill $a "rgba(255, 255, 255, 255)"
 pix::img::fill $b "rgbx(0, 0, 0, 255)"
-pix::img::draw $a $b [pix::mulMatrix [pix::transMatrix {0 50}] [pix::rotMatrix 0.785398]]
+pix::img::draw $a $b [pix::mtx::mul [pix::mtx::trans {0 50}] [pix::mtx::rot 0.785398]]
 
 if {![isEqual $a $data_image_test20]} {
     error "data test 20 doesn't match with 'data_image_test20'"
@@ -202,7 +202,7 @@ if {![isEqual $a $data_image_test20]} {
 set a [pix::img::new {100 100}]
 set b [pix::img::readImage [file join [file dirname [info script]] images turtle@10x.png]]
 pix::img::fill $a "rgba(255, 255, 255, 255)"
-set m [pix::mulMatrix [pix::transMatrix {50 50}] [pix::rotMatrix 0.523599] [pix::scaleMatrix {0.1 0.1}]]
+set m [pix::mtx::mul [pix::mtx::trans {50 50}] [pix::mtx::rot 0.523599] [pix::mtx::scale {0.1 0.1}]]
 pix::img::draw $a $b $m
 
 if {![isEqual $a $data_image_test21]} {
@@ -253,6 +253,18 @@ try {
     if {![string match "pix(error)*" $errorinfo]} {
         error "data test 25 doesn't match a valid error message"
     }
+}
+
+# Test 26
+set data [file join [file dirname [info script]] images turtle@10x.png]
+set img [image create photo -file $data]
+
+set imgtest   [pix::img::readImage $data]
+set tkImage   [pix::fromTkPhoto $img]
+set diffimage [pix::img::diff $tkImage $imgtest]
+
+if {[dict get $diff score] > 0.0} {
+    error "data test 26 doesn't match 'imgtest' with 'tkImage'"
 }
 
 exit 0

@@ -14,6 +14,9 @@ proc FindPhoto*(interp: Tcl.PInterp, imageName: cstring): Tk.PhotoHandle
 proc PhotoPutBlock*(interp: Tcl.PInterp, handle: Tk.PhotoHandle, blockPtr: ptr Tk.PhotoImageBlock, x: cint, y: cint, width: cint, height: cint, compRule: cint): cint
   {.cdecl, importc: "Tk_PhotoPutBlock", header: "tk.h".}
 
+proc PhotoGetImage*(handle: Tk.PhotoHandle, blockPtr: var Tk.PhotoImageBlock): cint
+  {.cdecl, importc: "Tk_PhotoGetImage", header: "tk.h".}
+
 proc PhotoSetSize*(interp: Tcl.PInterp, handle: Tk.PhotoHandle, width: cint, height: cint): cint
   {.cdecl, importc: "Tk_PhotoSetSize", header: "tk.h".}
 

@@ -10,7 +10,7 @@ source [file join [file dirname [info script]] data_b64.test]
 
 # test 1
 set ctx [pix::ctx::new {300 150} white]
-set ctxinfo [pix::ctx::get $ctx]
+set ctxinfo [pix::ctx::getInfoStruct $ctx]
 
 pix::ctx::beginPath $ctx
 pix::ctx::fillStyle $ctx "#ff6"
@@ -345,7 +345,7 @@ if {![isEqual $ctx $data_context_test23]} {
 
 # test 24
 set ctx [pix::ctx::new {300 150} white]
-set ctxinfo [pix::ctx::get $ctx]
+set ctxinfo [pix::ctx::getInfoStruct $ctx]
 
 pix::ctx::beginPath $ctx
 pix::ctx::circle $ctx {100 75} 50
@@ -362,7 +362,7 @@ if {![isEqual $ctx $data_context_test24]} {
 
 # test 25
 set ctx [pix::ctx::new {300 150} white]
-set ctxinfo [pix::ctx::get $ctx]
+set ctxinfo [pix::ctx::getInfoStruct $ctx]
 
 pix::ctx::fillStyle $ctx "blue"
 pix::ctx::fillRect $ctx {0 0} [list [dict get $ctxinfo image width] [dict get $ctxinfo image height]]
@@ -386,7 +386,7 @@ if {![isEqual $ctx $data_context_test25]} {
 
 # test 26
 set ctx [pix::ctx::new {300 150} white]
-set ctxinfo [pix::ctx::get $ctx]
+set ctxinfo [pix::ctx::getInfoStruct $ctx]
 
 pix::ctx::save $ctx
 
@@ -413,7 +413,7 @@ if {![isEqual $ctx $data_context_test26]} {
 
 # test 27
 set ctx [pix::ctx::new {300 150} white]
-set ctxinfo [pix::ctx::get $ctx]
+set ctxinfo [pix::ctx::getInfoStruct $ctx]
 
 pix::ctx::save $ctx
 
@@ -440,7 +440,7 @@ if {![isEqual $ctx $data_context_test27]} {
 
 # test 28
 set ctx [pix::ctx::new {300 150} white]
-set ctxinfo [pix::ctx::get $ctx]
+set ctxinfo [pix::ctx::getInfoStruct $ctx]
 
 set region [pix::path::new]
 
@@ -458,7 +458,7 @@ if {![isEqual $ctx $data_context_test28]} {
 
 # test 29
 set ctx [pix::ctx::new {300 150} white]
-set ctxinfo [pix::ctx::get $ctx]
+set ctxinfo [pix::ctx::getInfoStruct $ctx]
 
 set circlePath [pix::path::new]
 pix::path::circle $circlePath {150 75} 75
@@ -653,7 +653,7 @@ if {![pix::ctx::isPointInStroke $ctx {110 75}]} {
 
 # test 44
 set ctx [pix::ctx::new {100 100} white]
-set ctxinfo [pix::ctx::get $ctx]
+set ctxinfo [pix::ctx::getInfoStruct $ctx]
 
 pix::ctx::fillStyle $ctx "rgba(255,0,0,1)"
 pix::ctx::save $ctx
@@ -698,7 +698,7 @@ set ctx [pix::ctx::new {100 100}]
 set pathstr "M 10 10 H 90 V 90 H 10 L 10 10"
 
 pix::ctx::fillStyle $ctx "rgba(0,0,0,255)"
-pix::ctx::fill $ctx [pix::svgStyleToPathObj $pathstr]
+pix::ctx::fill $ctx [pix::svg::toPath $pathstr]
 
 if {![isEqual $ctx $data_context_test46]} {
     error "data test 46 doesn't match with 'data_context_test46'"

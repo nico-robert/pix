@@ -2,8 +2,7 @@
 # Distributed under MIT license. Please see LICENSE for details.
 
 import pixie
-import std/strutils
-import ./pixobj as pixObj
+import std/[strutils, cstrutils, parseutils]
 import ./pixtables
 import ../bindings/tcl/binding as Tcl
 
@@ -26,12 +25,10 @@ type
     vAlign*: VerticalAlignment   = TopAlign
     bounds*: Vec2                = vec2(0, 0)
     wrap*: bool                  = true
-
-  RenderShadow* = object
-    blur*: float32   = 1.0
-    spread*: float32 = 1.0
-    offset*: Vec2    = vec2(0, 0)
-    color*: Color    = color(0, 0, 0, 0)
+    blur*: float32               = 1.0
+    spread*: float32             = 1.0
+    offset*: Vec2                = vec2(0, 0)
+    color*: Color                = color(0, 0, 0, 0)
 
 template getFloat*(obj: Tcl.PObj, raiseOnError: static bool = false): float32 =
   # Gets a double value from a Tcl object.
@@ -44,7 +41,7 @@ template getFloat*(obj: Tcl.PObj, raiseOnError: static bool = false): float32 =
   var val: cdouble
   if Tcl.GetDoubleFromObj(interp, obj, val) != Tcl.OK:
     when raiseOnError:
-      raise newException(ValueError, $interp)
+      raise newException(ValueError, Tcl.GetStringResult(interp))
     else:
       return Tcl.ERROR
   val.float32
@@ -60,38 +57,43 @@ template getBool*(obj: Tcl.PObj, raiseOnError: static bool = false): bool =
   var val: cint
   if Tcl.GetBooleanFromObj(interp, obj, val) != Tcl.OK:
     when raiseOnError:
-      raise newException(ValueError, $interp)
+      raise newException(ValueError, Tcl.GetStringResult(interp))
     else:
       return Tcl.ERROR
   val.bool
 
 template getInt*(obj: Tcl.PObj, raiseOnError: static bool = false): int =
-  ## Gets an integer value from a Tcl object.
-  ##
-  ## obj          - The Tcl object to get the integer value from.
-  ## raiseOnError - If true, raises ValueError on failure.
-  ##               If false, returns Tcl.ERROR on failure.
+  # Gets an integer value from a Tcl object.
+  #
+  # obj          - The Tcl object to get the integer value from.
+  # raiseOnError - If true, raises ValueError on failure.
+  #                If false, returns Tcl.ERROR on failure.
   var val: cint
   if Tcl.GetIntFromObj(interp, obj, val) != Tcl.OK:
     when raiseOnError:
-      raise newException(ValueError, $interp)
+      raise newException(ValueError, Tcl.GetStringResult(interp))
     else:
       return Tcl.ERROR
   val.int
 
-
-template getOptEnum*[T: enum](val: string): T =
+proc getEnum*[T: enum](obj: Tcl.PObj): T =
   # Parses an enum value from a string.
   #
   # T   - The enum type to parse.
-  # val - The string value to parse.
+  # obj - The object to parse.
   #
   # Returns: The enum value or an error if the string 
   # is not a valid enum value.
-  try:
-    parseEnum[T](val)
-  except ValueError:
-    raise newException(ValueError, "Invalid value '" & val & "' for type " & $T)
+  for e in T:
+    if cmpIgnoreStyle(
+      Tcl.GetString(obj), cstring($e)
+    ) == 0:
+      return e
+
+  raise newException(
+    ValueError, 
+    "Invalid value '" & $obj & "' for type " & $T
+  )
 
 proc getListInt*(interp: Tcl.PInterp, objv: Tcl.PObj, v1, v2: var int, errorMsg: string): cint =
   # Parse a list of two integers from a Tcl object.
@@ -145,6 +147,66 @@ proc getListFloat*(interp: Tcl.PInterp, objv: Tcl.PObj, v1, v2: var float32, err
 
   return Tcl.OK
 
+template getAngle*(obj: Tcl.PObj, raiseOnError: static bool = false): float32 =
+  # Parses an angle and converts it to radians.
+  #
+  # obj - A number followed by an optional unit: `deg` or `rad`.
+  #       Without unit, the value is in radians.
+  #       Examples: "90deg", "1.5rad", "1.5".
+  #
+  # Returns: The angle in radians.
+  var 
+    n: Tcl.Size
+    first = 0
+    valid = false
+    value: float64
+
+  let s = Tcl.GetStringFromObj(obj, n)
+  var last = n - 1
+    
+  # Skips leading and trailing spaces.
+  while first <= last and s[first] in Whitespace: inc first
+  while last >= first and s[last] in Whitespace: dec last
+
+  # Reads the number, `used` is the count of 
+  # characters consumed (0 on failure).
+  let used = 
+    if first <= last: 
+      parseutils.parseFloat(s.toOpenArray(first, last), value) else: 0
+
+  if used > 0:
+    valid = true
+    # Tcl 8 doesn't accept `1_0`.
+    for i in first ..< first + used:
+      if s[i] == '_': valid = false
+
+    # A number alone is already in radians, 
+    # otherwise the rest must be a unit.
+    var p = first + used
+    if valid and p <= last:
+      while p <= last and s[p] in Whitespace: inc p
+      if last - p + 1 == 3:
+        let u = [s[p].toLowerAscii, s[p + 1].toLowerAscii, s[p + 2].toLowerAscii]
+        if u == ['d', 'e', 'g']: 
+          value = value.toRadians()
+        elif u != ['r', 'a', 'd']: 
+          valid = false
+      else:
+        valid = false
+
+  if not valid or classify(value.float32) notin {fcNormal, fcSubnormal, fcZero}:
+    let msg = "invalid angle '" & $s & 
+    "' (expected a number, optionally followed by 'deg' or 'rad')"
+    when raiseOnError:
+      raise newException(ValueError, msg)
+    else:
+      Tcl.SetObjResult(interp, Tcl.NewStringObj(
+        ("pix(error): " & msg).cstring, -1)
+      )
+      return Tcl.ERROR
+
+  value.float32
+
 template getMtx*(obj: Tcl.PObj, raiseOnError: static bool = false): vmath.Mat3 =
   # Parses a 3x3 matrix from a Tcl object.
   #
@@ -160,7 +222,7 @@ template getMtx*(obj: Tcl.PObj, raiseOnError: static bool = false): vmath.Mat3 =
 
   if Tcl.ListObjGetElements(interp, obj, count, elements) != Tcl.OK:
     when raiseOnError:
-      raise newException(ValueError, $interp)
+      raise newException(ValueError, Tcl.GetStringResult(interp))
     else:
       return Tcl.ERROR
   elif count != 9:
@@ -176,6 +238,17 @@ template getMtx*(obj: Tcl.PObj, raiseOnError: static bool = false): vmath.Mat3 =
 
   matrix3
 
+proc toSolidPaint*(color: Color): Paint =
+  # Converts a [color] into a [paint]
+  #
+  # color - [color]
+  #
+  # Returns: A [paint]
+  let paint = newPaint(SolidPaint)
+  paint.color = color
+
+  return paint
+
 proc toDictObj*(rect: bumpy.Rect): Tcl.PObj =
   # Converts a bumpy rectangle to a Tcl dict.
   #
@@ -185,10 +258,11 @@ proc toDictObj*(rect: bumpy.Rect): Tcl.PObj =
 
   let dict = Tcl.NewDictObj()
 
-  discard Tcl.DictObjPut(nil, dict, Tcl.NewStringObj("x", 1), Tcl.NewDoubleObj(cdouble(rect.x)))
-  discard Tcl.DictObjPut(nil, dict, Tcl.NewStringObj("y", 1), Tcl.NewDoubleObj(cdouble(rect.y)))
-  discard Tcl.DictObjPut(nil, dict, Tcl.NewStringObj("w", 1), Tcl.NewDoubleObj(cdouble(rect.w)))
-  discard Tcl.DictObjPut(nil, dict, Tcl.NewStringObj("h", 1), Tcl.NewDoubleObj(cdouble(rect.h)))
+  for key, value in rect.fieldPairs:
+    discard Tcl.DictObjPut(
+      nil, dict, Tcl.NewStringObj(key.cstring, -1),
+      Tcl.NewDoubleObj(cdouble(value))
+    )
   
   return dict
 
@@ -201,13 +275,17 @@ proc toDictObj*(img: pixie.Image): Tcl.PObj =
 
   let dict = Tcl.NewDictObj()
 
-  discard Tcl.DictObjPut(nil, dict, Tcl.NewStringObj("width", 5),  Tcl.NewIntObj(img.width.cint))
-  discard Tcl.DictObjPut(nil, dict, Tcl.NewStringObj("height", 6), Tcl.NewIntObj(img.height.cint))
+  for key, value in img[].fieldPairs:
+    when key in ["width", "height"]:
+      discard Tcl.DictObjPut(
+        nil, dict, Tcl.NewStringObj(key.cstring, -1),
+        Tcl.NewIntObj(cint(value))
+      )
   
   return dict
 
-proc toDictObj*(c: Color): Tcl.PObj =
-  # Converts a colour in Color format into a Tcl dictionary.
+proc toDictObj*(c: Color|ColorRGBX): Tcl.PObj =
+  # Converts a colour in Color|ColorRGBX format into a Tcl dictionary.
   #
   # c - The color to convert.
   #
@@ -215,26 +293,14 @@ proc toDictObj*(c: Color): Tcl.PObj =
 
   let dict = Tcl.NewDictObj()
 
-  discard Tcl.DictObjPut(nil, dict, Tcl.NewStringObj("r", 1), Tcl.NewDoubleObj(cdouble(c.r)))
-  discard Tcl.DictObjPut(nil, dict, Tcl.NewStringObj("g", 1), Tcl.NewDoubleObj(cdouble(c.g)))
-  discard Tcl.DictObjPut(nil, dict, Tcl.NewStringObj("b", 1), Tcl.NewDoubleObj(cdouble(c.b)))
-  discard Tcl.DictObjPut(nil, dict, Tcl.NewStringObj("a", 1), Tcl.NewDoubleObj(cdouble(c.a)))
-
-  return dict
-
-proc toDictObj*(c: ColorRGBX): Tcl.PObj =
-  # Converts a colour in ColorRGBX format into a Tcl dictionary.
-  #
-  # c - The color to convert.
-  #
-  # Returns: A Tcl dict with the color properties.
-
-  let dict = Tcl.NewDictObj()
-
-  discard Tcl.DictObjPut(nil, dict, Tcl.NewStringObj("r", 1), Tcl.NewIntObj(cint(c.r)))
-  discard Tcl.DictObjPut(nil, dict, Tcl.NewStringObj("g", 1), Tcl.NewIntObj(cint(c.g)))
-  discard Tcl.DictObjPut(nil, dict, Tcl.NewStringObj("b", 1), Tcl.NewIntObj(cint(c.b)))
-  discard Tcl.DictObjPut(nil, dict, Tcl.NewStringObj("a", 1), Tcl.NewIntObj(cint(c.a)))
+  for key, value in c.fieldPairs:
+    discard Tcl.DictObjPut(
+      nil, dict, Tcl.NewStringObj(key.cstring, -1),
+      when value is SomeFloat:
+        Tcl.NewDoubleObj(value.cdouble)
+      else:
+        Tcl.NewIntObj(value.cint)
+    )
 
   return dict
 
@@ -455,7 +521,7 @@ proc parseColorHSV*(s: string): ColorHSV =
 proc parseColorRGBX*(s: string): ColorRGBX =
   # This procedure attempts to parse a color from a string input.
   #
-  # s - The color to check.
+  # s - The color to check, e.g. rgbx(255,0,0,255) (premultiplied alpha).
   #
   # Returns: A color in ColorRGBX format.
   var
@@ -472,19 +538,25 @@ proc parseColorRGBX*(s: string): ColorRGBX =
       inc endPos
 
     let value = try:
-       parseInt(s[start..<endPos]).uint8
+      parseInt(s[start..<endPos].strip())
     except ValueError as e:
       raise newException(InvalidColor, "invalid color format: " & e.msg)
 
-    if not (value >= 0 and value <= 255):
+    if value < 0 or value > 255:
       raise newException(InvalidColor, "the value must be between 0 and 255: " & s)
 
-    color[i] = value
+    color[i] = value.uint8
     start = endPos + 1
+
+  # Premultiplied alpha: r, g, b cannot exceed a.
+  if color[0] > color[3] or color[1] > color[3] or color[2] > color[3]:
+    raise newException(InvalidColor,
+      "premultiplied color: r, g, b must be <= alpha: " & s
+    )
 
   return rgbx(color[0], color[1], color[2], color[3])
 
-proc getColor*(obj: Tcl.PObj): Color =
+proc getPaint*(obj: Tcl.PObj, ptable: PixTable): Paint =
   # This procedure attempts to parse a color from a string input.
   # The string can be in various formats such as hexalpha, colorRGBX
   # hex, or HTML color names.
@@ -505,42 +577,65 @@ proc getColor*(obj: Tcl.PObj): Color =
   # a simple color format (e.g. {0.0 0.0 0.0 0.0})
   # a simple string html color name (e.g. red)
   #
-  # Returns: A `Color` object.
+  # Returns: A `Paint` object.
+  let scolor = strip($obj)
+  if scolor.len == 0:
+    raise newException(InvalidColor, "Empty color string.")
 
-  let colorObj = pixObj.getTypeColor(obj)
+  if ptable.has(scolor, pixie.Paint):
+    return ptable.get(scolor, pixie.Paint)
 
-  if not colorObj.isNil:
-    return colorObj[]
-  else:
-    let scolor = strip($obj)
-    if scolor.len == 0:
-      raise newException(InvalidColor, "Empty color string.")
+  var myColor: Color
 
-    var myColor: Color
+  let color =
+    if scolor.isColorXRGBAFormat("rgba"):
+     chroma.parseHtmlRgba(scolor)
+    elif scolor.isHexHtmlFormat():
+      chroma.parseHtmlHex(scolor)
+    elif scolor.isColorFormat("rgb"):
+      chroma.parseHtmlRgb(scolor)
+    elif scolor.isHexAlphaFormat():
+      chroma.parseHexAlpha(scolor)
+    elif scolor.isHexFormat():
+      chroma.parseHex(scolor)
+    elif scolor.isColorXRGBAFormat("rgbx"):
+      parseColorRGBX(scolor).color
+    elif scolor.isColorFormat("hsl"):
+      parseColorHSL(scolor).color
+    elif scolor.isColorFormat("hsv"):
+      parseColorHSV(scolor).color
+    elif scolor.isTinyHexHtmlFormat():
+      chroma.parseHtmlHexTiny(scolor)
+    elif isColorSimpleFormat(obj, myColor):
+      myColor
+    else:
+      chroma.parseHtmlName(scolor)
 
-    result =
-      if scolor.isColorXRGBAFormat("rgba"):
-       chroma.parseHtmlRgba(scolor)
-      elif scolor.isHexHtmlFormat():
-        chroma.parseHtmlHex(scolor)
-      elif scolor.isColorFormat("rgb"):
-        chroma.parseHtmlRgb(scolor)
-      elif scolor.isHexAlphaFormat():
-        chroma.parseHexAlpha(scolor)
-      elif scolor.isHexFormat():
-        chroma.parseHex(scolor)
-      elif scolor.isColorXRGBAFormat("rgbx"):
-        parseColorRGBX(scolor).color
-      elif scolor.isColorFormat("hsl"):
-        parseColorHSL(scolor).color
-      elif scolor.isColorFormat("hsv"):
-        parseColorHSV(scolor).color
-      elif scolor.isTinyHexHtmlFormat():
-        chroma.parseHtmlHexTiny(scolor)
-      elif isColorSimpleFormat(obj, myColor):
-        myColor
-      else:
-        chroma.parseHtmlName(scolor)
+  # Add the color to the pix paint table.
+  let paint = toSolidPaint(color)
+  ptable.add(scolor, paint)
+
+  return paint
+
+proc getColor*(obj: Tcl.PObj, ptable: PixTable): Color =
+  # Same as getPaint, but only accepts a solid paint.
+  let paint = getPaint(obj, ptable)
+  if paint.kind != SolidPaint:
+    raise newException(InvalidColor, "Not a solid color: " & $obj)
+  
+  return paint.color
+
+proc colorResult*(interp: Tcl.PInterp, ptable: PixTable, color: Color): cint =
+  # Registers the color in the paint table (key = hexAlpha string)
+  # and returns it as the Tcl result.
+  let hex = color.toHexAlpha()
+  ptable.add(hex, toSolidPaint(color))
+
+  Tcl.SetObjResult(
+    interp, Tcl.NewStringObj(hex.cstring, -1)
+  )
+
+  return Tcl.OK
 
 proc styleValue*(ptable: PixTable, paint: pixie.Paint): string =
   # Describes a fill or stroke style of a context.
@@ -550,23 +645,23 @@ proc styleValue*(ptable: PixTable, paint: pixie.Paint): string =
   #
   # Returns: The [paint] handle when the paint is in the pix table (the
   # context keeps it alive, so its address cannot be another paint's), the
-  # color as an rgba string for a color, or an empty string.
+  # color as an hexAlpha string for a color, or an empty string.
   if paint.isNil:
     return ""
-  let key = toHexPtr(paint)
+  let key = paint.toHexPtr()
   if ptable.has(key, pixie.Paint):
     return key
   if paint.kind == SolidPaint:
-    return paint.color.toHtmlRgba()
+    return paint.color.toHexAlpha()
 
   return ""
 
-proc shadowOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderShadow) =
-  # Parse the options from the Tcl dict and set the fields of the 'RenderShadow' object.
+proc shadowOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, ptable: PixTable, opts: var RenderOptions) =
+  # Parse the options from the Tcl dict and set the fields of the 'RenderOptions' object.
   #
   #  interp - interpreter.
   #  objv   - object options .
-  #  opts   - RenderShadow object to populate.
+  #  opts   - RenderOptions object to populate.
   #
   # Returns: Nothing or an exception if an error is found.
   var
@@ -576,7 +671,7 @@ proc shadowOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderShadow)
 
   # Dict
   if Tcl.ListObjGetElements(interp, objv, count, elements) != Tcl.OK:
-    raise newException(ValueError, $interp)
+    raise newException(ValueError, Tcl.GetStringResult(interp))
 
   if count mod 2 != 0:
     raise newException(ValueError,
@@ -585,7 +680,7 @@ proc shadowOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderShadow)
 
   for i in countup(0, count - 1, 2):
     let
-      key = $elements[i]
+      key = Tcl.GetString(elements[i])
       value = elements[i+1]
     case key:
       of "blur":
@@ -595,13 +690,13 @@ proc shadowOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderShadow)
       of "offset":
         if getListFloat(interp, value, x, y,
           "wrong # args: 'offset' should be {x y}") != Tcl.OK:
-          raise newException(ValueError, $interp)
+          raise newException(ValueError, Tcl.GetStringResult(interp))
         opts.offset = vec2(x, y)
       of "color":
-        opts.color = value.getColor()
+        opts.color = getColor(value, ptable)
       else:
         raise newException(ValueError,
-          "wrong # args: Key '" & key & "' not supported."
+          "wrong # args: Key '" & $key & "' not supported."
         )
 
 proc dictOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderOptions) =
@@ -618,7 +713,7 @@ proc dictOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderOptions) 
 
   # Dict
   if Tcl.ListObjGetElements(interp, objv, count, elements) != Tcl.OK:
-    raise newException(ValueError, $interp)
+    raise newException(ValueError, Tcl.GetStringResult(interp))
 
   if count mod 2 != 0:
     raise newException(ValueError,
@@ -627,7 +722,7 @@ proc dictOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderOptions) 
 
   for i in countup(0, count - 1, 2):
     let
-      key = $elements[i]
+      key = Tcl.GetString(elements[i])
       value = elements[i+1]
     case key:
       of "strokeWidth":
@@ -635,16 +730,23 @@ proc dictOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderOptions) 
       of "transform":
         opts.transform = getMtx(value, true)
       of "lineCap":
-          opts.lineCap = getOptEnum[LineCap]($value)
+          opts.lineCap = getEnum[LineCap](value)
       of "miterLimit":
-        opts.miterLimit = getFloat(value, true)
+        let limit = getFloat(value, true)
+        if limit < 1'f32:
+          raise newException(
+            ValueError, 
+            "invalid miter limit '" & $limit & "' (expected a value >= 1)"
+          )
+        opts.miterLimit = limit
       of "lineJoin":
-          opts.lineJoin = getOptEnum[LineJoin]($value)
+          opts.lineJoin = getEnum[LineJoin](value)
       of "blendMode":
-          opts.blendMode = getOptEnum[BlendMode]($value)
+          # Only used by pix::img::drawCopies
+          opts.blendMode = getEnum[BlendMode](value)
       of "dashes":
         if Tcl.ListObjGetElements(interp, value, dashescount, dasheselements) != Tcl.OK:
-          raise newException(ValueError, $interp)
+          raise newException(ValueError, Tcl.GetStringResult(interp))
         for j in 0..dashescount-1:
           opts.dashes.add(getFloat(dasheselements[j], true))
         # To get around pixie's problem when my list is not even,
@@ -655,7 +757,9 @@ proc dictOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderOptions) 
           opts.dashes.add(copyOfDashes)
 
       else:
-        raise newException(ValueError, "wrong # args: Key '" & key & "' not supported.")
+        raise newException(ValueError, 
+          "wrong # args: Key '" & $key & "' not supported."
+        )
 
 proc fontOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderOptions) =
   # Parse the options from the Tcl dict and set the fields of the 'RenderOptions' object.
@@ -672,16 +776,16 @@ proc fontOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderOptions) 
 
   # Dict
   if Tcl.ListObjGetElements(interp, objv, count, elements) != Tcl.OK:
-    raise newException(ValueError, $interp)
+    raise newException(ValueError, Tcl.GetStringResult(interp))
 
   if count mod 2 != 0:
     raise newException(ValueError,
-      "wrong # args: 'font options' should be :?key value key1 value1 ...?"
+      "wrong # args: 'font options' should be ?key value key1 value1 ...?"
     )
 
   for i in countup(0, count - 1, 2):
     let
-      key = $elements[i]
+      key = Tcl.GetString(elements[i])
       value = elements[i+1]
     case key:
       of "strokeWidth":
@@ -689,18 +793,24 @@ proc fontOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderOptions) 
       of "transform":
         opts.transform = getMtx(value, true)
       of "miterLimit":
-        opts.miterLimit = getFloat(value, true)
+        let limit = getFloat(value, true)
+        if limit < 1'f32:
+          raise newException(
+            ValueError, 
+            "invalid miter limit '" & $limit & "' (expected a value >= 1)"
+          )
+        opts.miterLimit = limit
       of "hAlign":
-          opts.hAlign = getOptEnum[HorizontalAlignment]($value)
+          opts.hAlign = getEnum[HorizontalAlignment](value)
       of "vAlign":
-          opts.vAlign = getOptEnum[VerticalAlignment]($value)
+          opts.vAlign = getEnum[VerticalAlignment](value)
       of "lineCap":
-          opts.lineCap = getOptEnum[LineCap]($value)
+          opts.lineCap = getEnum[LineCap](value)
       of "lineJoin":
-          opts.lineJoin = getOptEnum[LineJoin]($value)
+          opts.lineJoin = getEnum[LineJoin](value)
       of "dashes":
         if Tcl.ListObjGetElements(interp, value, dashescount, dasheselements) != Tcl.OK:
-          raise newException(ValueError, $interp)
+          raise newException(ValueError, Tcl.GetStringResult(interp))
 
         for j in 0..dashescount-1:
           opts.dashes.add(getFloat(dasheselements[j], true))
@@ -715,12 +825,12 @@ proc fontOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderOptions) 
       of "bounds":
         if getListFloat(interp, value, x, y,
           "wrong # args: 'bounds' should be {x y}") != Tcl.OK:
-          raise newException(ValueError, $interp)
+          raise newException(ValueError, Tcl.GetStringResult(interp))
 
         opts.bounds = vec2(x, y)
       else:
-        raise newException(ValueError,
-          "wrong # args: Key '" & key & "' not supported."
+        raise newException(ValueError, 
+          "wrong # args: Key '" & $key & "' not supported."
         )
 
 proc typeSetOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderOptions) =
@@ -738,30 +848,30 @@ proc typeSetOptions*(interp: Tcl.PInterp, objv: Tcl.PObj, opts: var RenderOption
 
   # Dict
   if Tcl.ListObjGetElements(interp, objv, count, elements) != Tcl.OK:
-    raise newException(ValueError, $interp)
+    raise newException(ValueError, Tcl.GetStringResult(interp))
 
   if count mod 2 != 0:
     raise newException(ValueError,
-      "wrong # args: 'typeSet options' should be :?key value key1 value1 ...?"
+      "wrong # args: 'typeSet options' should be ?key value key1 value1 ...?"
     )
 
   for i in countup(0, count - 1, 2):
     let
-      key = $elements[i]
+      key = Tcl.GetString(elements[i])
       value = elements[i+1]
     case key:
       of "wrap":
         opts.wrap = getBool(value, true)
       of "hAlign":
-          opts.hAlign = getOptEnum[HorizontalAlignment]($value)
+          opts.hAlign = getEnum[HorizontalAlignment](value)
       of "vAlign":
-          opts.vAlign = getOptEnum[VerticalAlignment]($value)
+          opts.vAlign = getEnum[VerticalAlignment](value)
       of "bounds":
         if getListFloat(interp, value, x, y,
           "wrong # args: 'bounds' should be {x y}") != Tcl.OK:
-          raise newException(ValueError, $interp)
+          raise newException(ValueError, Tcl.GetStringResult(interp))
         opts.bounds = vec2(x, y)
       else:
-        raise newException(ValueError,
-          "wrong # args: Key '" & key & "' not supported."
+        raise newException(ValueError, 
+          "wrong # args: Key '" & $key & "' not supported."
         )

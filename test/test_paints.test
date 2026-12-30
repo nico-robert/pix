@@ -124,6 +124,30 @@ if {![isEqual $image $data_paint_test7]} {
     error "data test 7 doesn't match with 'data_paint_test7'"
 }
 
+# Test 8
+set paint [pix::paint::rgba 0 0 0 0.85]
+set color1 [dict get [pix::paint::get $paint] color]
+
+if {$color1 ne "000000D8"} {
+    error "color1 doesn't match with '000000D8'"
+}
+
+# Test 9
+set paint [pix::paint::name "white"]
+set color2 [pix::paint::asColor $paint]
+
+if {$color2 ne "FFFFFFFF"} {
+    error "color2 doesn't match with 'FFFFFFFF'"
+}
+
+# Test 10
+set paint [pix::paint::hexHTML "#BADA55"]
+set color3 [pix::paint::asColor $paint]
+
+if {![string match "BADA55FF" $color3]} {
+    error "color3 doesn't match with 'BADA55FF'"
+}
+
 set ::tolComp $tol
 
 exit 0
